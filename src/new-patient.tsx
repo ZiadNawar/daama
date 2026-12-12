@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { chartFromPatient, registerPatient, updatePatient } from "./directory-api";
+import { Button } from "@/components/ui/primitives/button";
+import { Input } from "@/components/ui/inputs/input";
+import { Textarea } from "@/components/ui/inputs/textarea";
 import { PATIENT_STATUS_CONFIG, type MedicalVisitHistory, type Patient, type PatientStatus } from "./types/patient";
 
 function ageFromDateOfBirth(dateOfBirth: string): number | null {
@@ -107,16 +110,16 @@ export function PatientForm({ patient, onClose, onSaved }: {
   return (
     <dialog ref={dialog} onClose={onClose} onCancel={event => { if (saving) event.preventDefault(); }}
       aria-labelledby="registration-title">
-      <h2 id="registration-title">{editing ? "Edit patient" : "Add patient"}</h2>
+      <h2 id="registration-title" className="text-lg font-semibold">{editing ? "Edit patient" : "Add patient"}</h2>
       <form className="registration" onSubmit={submit} autoComplete="off">
         <fieldset>
           <legend>Personal information</legend>
-          <label>Full name<input name="name" required maxLength={160} autoFocus defaultValue={info?.name ?? ""} /></label>
-          <label>Date of birth (optional)<input type="date" name="date_of_birth" value={dateOfBirth}
+          <label>Full name<Input name="name" required maxLength={160} autoFocus defaultValue={info?.name ?? ""} /></label>
+          <label>Date of birth (optional)<Input type="date" name="date_of_birth" value={dateOfBirth}
             onChange={event => setDateOfBirth(event.target.value)} /></label>
           {derivedAge !== null
-            ? <label>Age<input name="age" value={derivedAge} readOnly /></label>
-            : <label>Age (optional)<input type="number" name="age" min="0" max="130" step="1" defaultValue={info?.age ?? ""} /></label>}
+            ? <label>Age<Input name="age" value={derivedAge} readOnly /></label>
+            : <label>Age (optional)<Input type="number" name="age" min="0" max="130" step="1" defaultValue={info?.age ?? ""} /></label>}
           <label>Gender (optional)
             <select name="gender" defaultValue={info?.gender ?? ""}>
               <option value="">Not recorded</option>
@@ -132,63 +135,63 @@ export function PatientForm({ patient, onClose, onSaved }: {
                 <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <label>External ID (optional)<input name="external_id" maxLength={64} placeholder="e.g. EXT-12345"
+          <label>External ID (optional)<Input name="external_id" maxLength={64} placeholder="e.g. EXT-12345"
             defaultValue={patient && patient.externalId !== patient.id ? patient.externalId : ""} /></label>
         </fieldset>
         <fieldset>
           <legend>Contact details</legend>
-          <label>Email (optional)<input type="email" name="email" maxLength={254} defaultValue={contact?.email ?? ""} /></label>
-          <label>Phone (optional)<input type="tel" name="phone" maxLength={48} defaultValue={contact?.phone ?? ""} /></label>
-          <label>Address (optional)<textarea name="address" maxLength={500} rows={2} defaultValue={contact?.address ?? ""} /></label>
+          <label>Email (optional)<Input type="email" name="email" maxLength={254} defaultValue={contact?.email ?? ""} /></label>
+          <label>Phone (optional)<Input type="tel" name="phone" maxLength={48} defaultValue={contact?.phone ?? ""} /></label>
+          <label>Address (optional)<Textarea name="address" maxLength={500} rows={2} defaultValue={contact?.address ?? ""} /></label>
         </fieldset>
         <fieldset>
           <legend>Emergency contact (optional)</legend>
-          <label>Name<input name="emergency_contact_name" maxLength={160} defaultValue={emergency?.name ?? ""} /></label>
-          <label>Phone<input name="emergency_contact_phone" maxLength={48} defaultValue={emergency?.phone ?? ""} /></label>
-          <label>Relationship<input name="emergency_contact_relationship" maxLength={80} placeholder="e.g. Spouse, Parent" defaultValue={emergency?.relationship ?? ""} /></label>
+          <label>Name<Input name="emergency_contact_name" maxLength={160} defaultValue={emergency?.name ?? ""} /></label>
+          <label>Phone<Input name="emergency_contact_phone" maxLength={48} defaultValue={emergency?.phone ?? ""} /></label>
+          <label>Relationship<Input name="emergency_contact_relationship" maxLength={80} placeholder="e.g. Spouse, Parent" defaultValue={emergency?.relationship ?? ""} /></label>
         </fieldset>
         <fieldset>
           <legend>Insurance (optional)</legend>
-          <label>Provider<input name="insurance_provider" maxLength={160} defaultValue={insurance?.provider ?? ""} /></label>
-          <label>Policy number<input name="insurance_policy_number" maxLength={80} defaultValue={insurance?.policyNumber ?? ""} /></label>
+          <label>Provider<Input name="insurance_provider" maxLength={160} defaultValue={insurance?.provider ?? ""} /></label>
+          <label>Policy number<Input name="insurance_policy_number" maxLength={80} defaultValue={insurance?.policyNumber ?? ""} /></label>
         </fieldset>
         <fieldset>
           <legend>Medical history (optional)</legend>
-          <label>Allergies<textarea name="allergies" rows={2} placeholder="One per line" defaultValue={(history?.allergies ?? []).join("\n")} /></label>
-          <label>Medications<textarea name="medications" rows={2} placeholder="One per line" defaultValue={(history?.medications ?? []).join("\n")} /></label>
-          <label>Conditions<textarea name="conditions" rows={2} placeholder="One per line" defaultValue={(history?.conditions ?? []).join("\n")} /></label>
-          <label>Surgeries<textarea name="surgeries" rows={2} placeholder="One per line" defaultValue={(history?.surgeries ?? []).join("\n")} /></label>
+          <label>Allergies<Textarea name="allergies" rows={2} placeholder="One per line" defaultValue={(history?.allergies ?? []).join("\n")} /></label>
+          <label>Medications<Textarea name="medications" rows={2} placeholder="One per line" defaultValue={(history?.medications ?? []).join("\n")} /></label>
+          <label>Conditions<Textarea name="conditions" rows={2} placeholder="One per line" defaultValue={(history?.conditions ?? []).join("\n")} /></label>
+          <label>Surgeries<Textarea name="surgeries" rows={2} placeholder="One per line" defaultValue={(history?.surgeries ?? []).join("\n")} /></label>
         </fieldset>
         <fieldset>
           <legend>Vitals (optional)</legend>
-          <label>Height<input name="vit_height" maxLength={40} defaultValue={vitals?.height ?? ""} /></label>
-          <label>Weight<input name="vit_weight" maxLength={40} defaultValue={vitals?.weight ?? ""} /></label>
-          <label>Blood pressure<input name="vit_blood_pressure" maxLength={40} defaultValue={vitals?.bloodPressure ?? ""} /></label>
-          <label>Heart rate<input name="vit_heart_rate" maxLength={40} defaultValue={vitals?.heartRate ?? ""} /></label>
-          <label>Temperature<input name="vit_temperature" maxLength={40} defaultValue={vitals?.temperature ?? ""} /></label>
+          <label>Height<Input name="vit_height" maxLength={40} defaultValue={vitals?.height ?? ""} /></label>
+          <label>Weight<Input name="vit_weight" maxLength={40} defaultValue={vitals?.weight ?? ""} /></label>
+          <label>Blood pressure<Input name="vit_blood_pressure" maxLength={40} defaultValue={vitals?.bloodPressure ?? ""} /></label>
+          <label>Heart rate<Input name="vit_heart_rate" maxLength={40} defaultValue={vitals?.heartRate ?? ""} /></label>
+          <label>Temperature<Input name="vit_temperature" maxLength={40} defaultValue={vitals?.temperature ?? ""} /></label>
         </fieldset>
         <fieldset>
           <legend>Visit history</legend>
           {visits.map((visit, index) => (
             <div className="visit-entry" key={visit.id}>
-              <label>Visit date<input type="date" value={visit.date} onChange={e => setVisit(index, "date", e.target.value)} /></label>
-              <label>Doctor<input value={visit.doctor} maxLength={160} onChange={e => setVisit(index, "doctor", e.target.value)} /></label>
-              <label>Diagnosis<input value={visit.diagnosis} maxLength={1000} onChange={e => setVisit(index, "diagnosis", e.target.value)} /></label>
-              <label>Clinical notes<textarea rows={2} value={visit.clinicalNotes} maxLength={5000} onChange={e => setVisit(index, "clinicalNotes", e.target.value)} /></label>
-              <label>Next appointment<input type="date" value={visit.nextAppointment} onChange={e => setVisit(index, "nextAppointment", e.target.value)} /></label>
-              <button type="button" className="plain-button" onClick={() => setVisits(current => current.filter((_, i) => i !== index))}>
+              <label>Visit date<Input type="date" value={visit.date} onChange={e => setVisit(index, "date", e.target.value)} /></label>
+              <label>Doctor<Input value={visit.doctor} maxLength={160} onChange={e => setVisit(index, "doctor", e.target.value)} /></label>
+              <label>Diagnosis<Input value={visit.diagnosis} maxLength={1000} onChange={e => setVisit(index, "diagnosis", e.target.value)} /></label>
+              <label>Clinical notes<Textarea rows={2} value={visit.clinicalNotes} maxLength={5000} onChange={e => setVisit(index, "clinicalNotes", e.target.value)} /></label>
+              <label>Next appointment<Input type="date" value={visit.nextAppointment} onChange={e => setVisit(index, "nextAppointment", e.target.value)} /></label>
+              <Button type="button" variant="outline" size="sm" onClick={() => setVisits(current => current.filter((_, i) => i !== index))}>
                 Remove visit
-              </button>
+              </Button>
             </div>
           ))}
-          <button type="button" className="plain-button" onClick={() => setVisits(current => [...current, emptyVisit()])}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setVisits(current => [...current, emptyVisit()])}>
             Add visit
-          </button>
+          </Button>
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="button" className="plain-button" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="primary-button" disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save patient"}</button>
+          <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save patient"}</Button>
         </div>
       </form>
     </dialog>

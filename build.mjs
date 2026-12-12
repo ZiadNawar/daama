@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import tailwind from "@tailwindcss/postcss";
@@ -25,4 +25,5 @@ await build({
 for (const asset of ["assets/brand/wordmark-light.svg", "assets/brand/wordmark-dark.svg", "assets/placeholder.svg"]) {
   await copyFile(asset, `dist/${asset}`);
 }
+await cp("assets/fonts", "dist/assets/fonts", { recursive: true });
 await copyFile("src/index.html", "dist/index.html");
