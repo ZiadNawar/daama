@@ -11,7 +11,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from patient_store import PatientConflict, PatientInput, PatientRecord, PatientStore, StoreUnavailable
+from patient_store import (
+    PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, PatientStore, StoreUnavailable,
+)
 
 
 def digest(value: str) -> bytes:
@@ -72,13 +74,26 @@ def list_patients(request: Request) -> list[PatientRecord]:
     return request.app.state.store.list_patients()
 
 
-@app.put("/api/patients/{patient_id}", dependencies=[Depends(staff)])
-def register(patient_id: UUID, patient: PatientInput, request: Request) -> PatientRecord:
+def require_json(request: Request) -> None:
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(403, "Use the practice site to register patients.")
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Send application/json.")
+
+
+@app.put("/api/patients/{patient_id}", dependencies=[Depends(staff)])
+def register(patient_id: UUID, patient: PatientRegistration, request: Request) -> PatientRecord:
+    require_json(request)
     try:
         return request.app.state.store.register(patient_id, patient)
     except PatientConflict:
         raise HTTPException(409, "This ID is already registered.") from None
+
+
+@app.patch("/api/patients/{patient_id}", dependencies=[Depends(staff)])
+def update(patient_id: UUID, patient: PatientRegistration, request: Request) -> PatientRecord:
+    require_json(request)
+    try:
+        return request.app.state.store.update(patient_id, patient)
+    except PatientNotFound:
+        raise HTTPException(404, "Patient not found.") from None

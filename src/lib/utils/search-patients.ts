@@ -18,7 +18,8 @@ export function searchPatients(patients: Patient[], searchQuery: string): Patien
     const nameMatch = patient.info.name.toLowerCase().includes(normalized);
     const externalIdMatch = patient.externalId?.toLowerCase().includes(normalized);
     const emailMatch = patient.contactDetails?.email?.toLowerCase().includes(normalized);
-    
-    return nameMatch || externalIdMatch || emailMatch;
+    const phoneMatch = patient.contactDetails?.phone?.toLowerCase().includes(normalized);
+
+    return nameMatch || externalIdMatch || emailMatch || phoneMatch;
   });
 }

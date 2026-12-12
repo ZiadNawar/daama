@@ -147,12 +147,19 @@ export interface MedicalVisitHistory {
 export interface Patient {
   id: string;
   externalId?: string;
-  info: Pick<UserInformation, "name"> & Partial<Pick<UserInformation, "age" | "avatar">>;
-  contactDetails: Partial<Pick<ContactDetails, "email" | "phone">>;
+  info: Pick<UserInformation, "name"> & Partial<Pick<UserInformation, "age" | "avatar" | "dateOfBirth" | "gender">>;
+  contactDetails: Partial<Pick<ContactDetails, "email" | "phone" | "address">>;
+  emergencyContact?: Partial<EmergencyContact>;
+  insurance?: Partial<InsuranceInfo>;
   condition?: string;
   lastVisit?: string;
   status?: PatientStatus;
-  medicalHistory?: Pick<MedicalHistory, "orthodonticRecords">;
+  medicalHistory?: MedicalHistory;
+  medicalVisitHistory?: MedicalVisitHistory[];
+  vitals?: Vitals;
+  callHistory?: CallHistoryEntry[];
+  documents?: DocumentRecord[];
+  media?: MediaRecord[];
 }
 
 export interface PatientChart extends Patient {
