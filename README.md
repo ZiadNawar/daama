@@ -9,7 +9,7 @@ Daama is practice management software designed for self-hosting. A practice runs
 
 ## First feature
 
-The first planned source release is the patient directory. It will include fictional records so you can try searching by name, patient ID, or email and opening a patient's details.
+The first planned source release is a read-only patient directory. It will start empty.
 
 ## Self-hosting availability
 
