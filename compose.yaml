@@ -1,0 +1,37 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: daama-web:latest
+    ports:
+      - "127.0.0.1:${DAAMA_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    image: daama-api:latest
+    environment:
+      DAAMA_STAFF_USER: ${DAAMA_STAFF_USER:-admin}
+      DAAMA_STAFF_PASSWORD: ${DAAMA_STAFF_PASSWORD:?Set a staff password in .env}
+      DAAMA_STORE_FACTORY: ${DAAMA_STORE_FACTORY:-postgres_store:create_store}
+      PGHOST: ${DAAMA_PGHOST:-db}
+      PGPORT: ${DAAMA_PGPORT:-5432}
+      PGDATABASE: ${DAAMA_PGDATABASE:-daama}
+      PGUSER: ${DAAMA_PGUSER:-daama_app}
+      PGPASSWORD: ${DAAMA_DB_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+

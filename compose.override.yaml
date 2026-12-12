@@ -1,0 +1,25 @@
+# Compose loads this file automatically for the bundled PostgreSQL deployment.
+services:
+  api:
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    build: ./db
+    image: daama-db:latest
+    environment:
+      POSTGRES_DB: daama
+      POSTGRES_PASSWORD: ${DAAMA_DB_ADMIN_PASSWORD:?Set a separate database administrator password in .env}
+      DAAMA_DB_PASSWORD: ${DAAMA_DB_PASSWORD:?Set a database password in .env}
+    volumes:
+      - patients:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "daama"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  patients:

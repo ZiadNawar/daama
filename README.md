@@ -5,12 +5,42 @@
   </picture>
 </h1>
 
-Daama is practice management software designed for self-hosting. A practice runs Daama on its own infrastructure and gives staff a web address to open in their browsers.
+Daama is a self-hosted patient directory. Register a patient, find them by name, ID, or email, and open their details from a desktop or mobile browser. Each installation starts with an empty database.
 
-## First feature
+## Run Daama
 
-The first planned source release is a read-only patient directory. It will start empty.
+You need Docker with Compose v2 or newer. Download this repository or clone it with `git clone https://github.com/ZiadNawar/daama.git`, then open the project directory.
 
-## Self-hosting availability
+1. Copy `.env.example` to `.env`. Choose a staff username and fill in the three password fields with different passwords from your password manager. Use at least 16 ASCII characters for the staff password. Quoting each password in single quotes preserves characters such as `$` in Compose. Keep this file private.
+2. Build and start the services:
 
-This repository currently contains the project introduction and branding. The patient-directory source and instructions for hosting it on your own web server will accompany the first release.
+   ```sh
+   docker compose up --build -d --wait
+   ```
+
+3. Open **http://localhost:8080** on the Docker host. At the browser sign-in prompt, enter the staff username and password from `.env`.
+4. Choose **Add patient**, enter a name, and choose **Save patient**. Email, phone, and age are optional. Reload the page or search for the patient to open their record.
+
+An installation serves one practice with one configured staff login. Only the web service publishes a port, bound to loopback. For access from other devices, put an HTTPS reverse proxy on the host in front of `127.0.0.1:8080`. Use HTTPS for remote access because the browser sends HTTP Basic credentials with API requests. Set `DAAMA_PORT` in `.env` to change the loopback port.
+
+## Services and storage
+
+| Service | Image | Responsibility |
+| --- | --- | --- |
+| `web` | Nginx with the built React app | Serves the directory and forwards same-origin API requests. |
+| `api` | Python with FastAPI | Authenticates staff, validates registrations, and calls the patient store. |
+| `db` | PostgreSQL 17 Alpine | Stores patient records in the Compose volume named `patients`. The API uses a separate database role. |
+
+Use `docker compose ps` to check service health. Stop with `docker compose down` and restart with `docker compose up -d --wait` from the same directory. The named volume retains registrations. Adding `--volumes` to the down command deletes the database, so keep a database backup when records matter. PostgreSQL applies its initial credentials when the volume is first created. For an existing volume, rotate the database role password in PostgreSQL when updating its password in `.env`.
+
+## Connect another database
+
+The API uses the [PatientStore contract](api/patient_store.py). A store initializes its schema, checks readiness, lists patients, and registers a patient under a caller-supplied UUID. Repeating the same registration with the same UUID returns the existing record. Reusing the ID with different details returns a conflict. The bundled implementation uses [PostgreSQL](api/postgres_store.py).
+
+- **Existing PostgreSQL server.** Set `DAAMA_PGHOST`, `DAAMA_PGPORT`, `DAAMA_PGDATABASE`, `DAAMA_PGUSER`, and `DAAMA_DB_PASSWORD` in `.env`. Give the application role a dedicated schema on its search path and permission to create tables there. Start only the web and API services with `docker compose -f compose.yaml up --build -d --wait`. The default `compose.override.yaml` adds the bundled database when you run Compose without an explicit file.
+- **Small single-practice install (bundled SQLite).** Set `DAAMA_STORE_FACTORY=sqlite_store:create_store` and `DAAMA_SQLITE_PATH=/data/patients.sqlite3`, mount a named volume at `/data` on the API service in your Compose file, and start only the web and API services as above. No separate database container runs. The bundled [SQLite adapter](api/sqlite_store.py) implements the same contract as PostgreSQL.
+- **Another database engine.** Package your adapter and its driver in the API image, expose a factory returning a `PatientStore`, and set `DAAMA_STORE_FACTORY` to `module:factory`. Supply the adapter’s own connection settings to the API service in your Compose file. The HTTP routes and browser client use the same contract with every adapter; nothing in the API or browser talks to a database directly.
+
+The adapter contract is covered by [tests](api/tests/test_store_contract.py), which run against SQLite by default and against PostgreSQL with `DAAMA_TEST_STORE=postgres` plus the `PG*` settings.
+
+For help, include the failing step and the output of `docker compose ps`. Keep patient details and credentials out of public issues. [Open an issue](https://github.com/ZiadNawar/daama/issues)

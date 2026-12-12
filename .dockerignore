@@ -1,0 +1,11 @@
+**
+!package.json
+!pnpm-lock.yaml
+!build.mjs
+!tsconfig.json
+!assets/
+!assets/**
+!src/
+!src/**
+!web/
+!web/nginx.conf
