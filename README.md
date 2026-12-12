@@ -11,8 +11,8 @@ Daama is a self-hosted patient directory. Register a patient, find them by name,
 
 You need Docker with Compose v2 or newer. Download this repository or clone it with `git clone https://github.com/ZiadNawar/daama.git`, then open the project directory.
 
-1. Copy `.env.example` to `.env`. Choose a staff username and fill in the three password fields with different passwords from your password manager. Use at least 16 ASCII characters for the staff password. Quoting each password in single quotes preserves characters such as `$` in Compose. Keep this file private.
-2. Build and start the services:
+1. Create `.env` with generated passwords by running the setup script for your system — `.\setup.ps1` on Windows or `./setup.sh` on macOS/Linux. It prints the staff login once; keep `.env` private. To configure passwords yourself instead, copy `.env.example` to `.env` and fill in the three password fields with different passwords from your password manager (staff password at least 16 ASCII characters, single-quoted to preserve characters such as `$`).
+2. Build and start the services (the setup script already does this for you):
 
    ```sh
    docker compose up --build -d --wait
@@ -41,6 +41,6 @@ The API uses the [PatientStore contract](api/patient_store.py). A store initiali
 - **Small single-practice install (bundled SQLite).** Set `DAAMA_STORE_FACTORY=sqlite_store:create_store` and `DAAMA_SQLITE_PATH=/data/patients.sqlite3`, mount a named volume at `/data` on the API service in your Compose file, and start only the web and API services as above. No separate database container runs. The bundled [SQLite adapter](api/sqlite_store.py) implements the same contract as PostgreSQL.
 - **Another database engine.** Package your adapter and its driver in the API image, expose a factory returning a `PatientStore`, and set `DAAMA_STORE_FACTORY` to `module:factory`. Supply the adapter’s own connection settings to the API service in your Compose file. The HTTP routes and browser client use the same contract with every adapter; nothing in the API or browser talks to a database directly.
 
-The adapter contract is covered by [tests](api/tests/test_store_contract.py), which run against SQLite by default and against PostgreSQL with `DAAMA_TEST_STORE=postgres` plus the `PG*` settings.
+Every adapter must honour the same contract: identical registration retries return the existing record, and reusing an ID with different details is a conflict.
 
 For help, include the failing step and the output of `docker compose ps`. Keep patient details and credentials out of public issues. [Open an issue](https://github.com/ZiadNawar/daama/issues)
