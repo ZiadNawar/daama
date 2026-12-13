@@ -121,7 +121,7 @@ export function PatientProfile({ patient, appointments = [], editSection = null,
             icon: ImageIcon,
             content: (
                 <TabWrapper>
-                    <PatientMedia patient={patient} />
+                    <PatientMedia patient={patient} onPatientUpdated={onPatientUpdated} />
                 </TabWrapper>
             ),
         },
