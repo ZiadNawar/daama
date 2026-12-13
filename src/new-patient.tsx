@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/inputs/input";
 import { Textarea } from "@/components/ui/inputs/textarea";
 import { PATIENT_STATUS_CONFIG, type MedicalVisitHistory, type Patient, type PatientStatus } from "./types/patient";
+import { formatLocalDate } from "@/utils/date-format";
 
 export type PatientEditSection =
   | "personal" | "contact" | "insurance" | "medical" | "vitals" | "visits";
@@ -152,7 +153,7 @@ export function PersonalFields({ patient, dateOfBirth, onDateOfBirthChange }: {
   return (
     <>
       <label>Full name<Input name="name" required maxLength={160} autoFocus defaultValue={patient?.info.name ?? ""} /></label>
-      <label>Date of birth (optional)<Input type="date" name="date_of_birth" value={dateOfBirth}
+      <label>Date of birth (optional)<Input type="date" name="date_of_birth" max={formatLocalDate()} value={dateOfBirth}
         onChange={event => onDateOfBirthChange(event.target.value)} /></label>
       {derivedAge !== null
         ? <label>Age<Input name="age" value={derivedAge} readOnly /></label>

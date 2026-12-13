@@ -128,6 +128,8 @@ async def upload_document(
     data = await file.read(MAX_DOCUMENT_BYTES + 1)
     if len(data) > MAX_DOCUMENT_BYTES:
         raise HTTPException(413, "Document is larger than 10 MB.")
+    if not data:
+        raise HTTPException(422, "Document is empty.")
     try:
         return store_upload(patient_id, file.filename or "Document", file.content_type, data)
     except OSError:

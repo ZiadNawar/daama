@@ -1,7 +1,16 @@
-from typing import Any, Literal, Protocol
+from datetime import date as calendar_date
+from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def valid_calendar_date(value: str) -> str:
+    try:
+        calendar_date.fromisoformat(value)
+    except ValueError:
+        raise ValueError(f"'{value}' is not a real calendar date") from None
+    return value
 
 Gender = Literal["male", "female", "other"]
 PatientStatus = Literal[
@@ -11,6 +20,26 @@ PatientStatus = Literal[
 
 class PatientInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def check_date_of_birth(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        valid_calendar_date(value)
+        if calendar_date.fromisoformat(value) > calendar_date.today():
+            raise ValueError("date_of_birth cannot be in the future")
+        return value
+
+    @model_validator(mode="after")
+    def check_age_matches_date_of_birth(self):
+        if self.date_of_birth and self.age is not None:
+            born = calendar_date.fromisoformat(self.date_of_birth)
+            today = calendar_date.today()
+            computed = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+            if computed != self.age:
+                raise ValueError("age does not match date_of_birth")
+        return self
     name: str = Field(min_length=1, max_length=160)
     email: str | None = Field(default=None, max_length=254, pattern=r"^[^\s@]+@[^\s@]+$")
     phone: str | None = Field(default=None, min_length=1, max_length=48)
@@ -27,8 +56,24 @@ class PatientInput(BaseModel):
     insurance_policy_number: str | None = Field(default=None, min_length=1, max_length=80)
 
 
+Str200 = Annotated[str, Field(max_length=200)]
+
+DATE_FIELDS = {
+    "date", "follow_up", "next_appointment", "last_updated",
+    "created_at", "updated_at", "treatment_completed_at",
+}
+
+
 class ChartModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+
+    @model_validator(mode="after")
+    def check_date_fields(self):
+        for field_name in DATE_FIELDS & self.model_fields_set.union(type(self).model_fields):
+            value = getattr(self, field_name, None)
+            if isinstance(value, str) and value:
+                valid_calendar_date(value[:10])
+        return self
 
 
 class CustomAttribute(ChartModel):
@@ -89,10 +134,10 @@ class OrthodonticRecord(ChartModel):
 
 
 class MedicalHistory(ChartModel):
-    allergies: list[str] = Field(default_factory=list, max_length=100)
-    medications: list[str] = Field(default_factory=list, max_length=100)
-    conditions: list[str] = Field(default_factory=list, max_length=100)
-    surgeries: list[str] = Field(default_factory=list, max_length=100)
+    allergies: list[Str200] = Field(default_factory=list, max_length=100)
+    medications: list[Str200] = Field(default_factory=list, max_length=100)
+    conditions: list[Str200] = Field(default_factory=list, max_length=100)
+    surgeries: list[Str200] = Field(default_factory=list, max_length=100)
     custom_attributes: list[CustomAttribute] = Field(default_factory=list, max_length=50)
     medical_visits: list[MedicalVisit] = Field(default_factory=list, max_length=100)
     oral_health_records: list[OralHealthRecord] = Field(default_factory=list, max_length=100)
@@ -134,8 +179,15 @@ class CallHistoryEntry(ChartModel):
 
 
 class DocumentRecord(ChartModel):
-    """Document metadata only; Daama stores no files."""
+    """Document metadata; files themselves are stored by the API service."""
     id: str = Field(default="", max_length=64)
+
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, value: str) -> str:
+        if value and not value.startswith(("http://", "https://", "/api/documents/")):
+            raise ValueError("url must be an http(s) link or a stored document path")
+        return value
     name: str = Field(default="", max_length=300)
     url: str = Field(default="", max_length=2000)
     type: str = Field(default="", max_length=80)

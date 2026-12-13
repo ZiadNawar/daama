@@ -68,6 +68,8 @@ export function PatientDocuments({ patient, onPatientUpdated }: {
             let size = existing?.size || 0;
             let name = draft.name.trim();
             if (draft.file) {
+                if (draft.file.size > 10 * 1024 * 1024) throw new Error("That document is larger than 10 MB.");
+                if (draft.file.size === 0) throw new Error("That document is empty.");
                 const uploaded = await uploadDocumentFile(patient.id, draft.file);
                 finalUrl = uploaded.url;
                 type = uploaded.type;
