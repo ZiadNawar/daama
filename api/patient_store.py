@@ -12,7 +12,7 @@ def valid_calendar_date(value: str) -> str:
         raise ValueError(f"'{value}' is not a real calendar date") from None
     return value
 
-Gender = Literal["male", "female", "other"]
+Gender = Literal["male", "female"]
 PatientStatus = Literal[
     "awaiting-diagnosis", "awaiting-treatment-plan", "in-treatment", "treatment-complete", "inactive"
 ]

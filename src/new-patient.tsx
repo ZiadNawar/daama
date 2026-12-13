@@ -9,7 +9,7 @@ import { formatLocalDate } from "@/utils/date-format";
 export type PatientEditSection =
   | "personal" | "contact" | "insurance" | "medical" | "vitals" | "visits";
 
-function ageFromDateOfBirth(dateOfBirth: string): number | null {
+export function ageFromDateOfBirth(dateOfBirth: string): number | null {
   const born = new Date(`${dateOfBirth}T00:00:00`);
   if (Number.isNaN(born.getTime())) return null;
   const today = new Date();
@@ -18,8 +18,12 @@ function ageFromDateOfBirth(dateOfBirth: string): number | null {
   return age >= 0 && age <= 130 ? age : null;
 }
 
-function parseList(form: FormData, key: string): string[] {
+export function parseList(form: FormData, key: string): string[] {
   return String(form.get(key) ?? "").split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
+}
+
+export function parseLines(value: string): string[] {
+  return value.split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
 }
 
 const emptyVisit = (): MedicalVisitHistory => ({
@@ -163,7 +167,6 @@ export function PersonalFields({ patient, dateOfBirth, onDateOfBirthChange }: {
           <option value="">Not recorded</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
-          <option value="other">Other</option>
         </select>
       </label>
       <label>Status (optional)

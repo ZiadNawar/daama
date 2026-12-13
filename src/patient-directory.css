@@ -638,7 +638,7 @@ body { font-family: var(--font-sans); }
 .page-head, .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .registration { display: grid; gap: 12px; margin-top: 16px; }
 .registration label { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
-.registration select { padding: 7px 10px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font: inherit; width: 100%; }
+.registration select, .registration-select { padding: 7px 10px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); font: inherit; width: 100%; }
 .registration fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; }
 .registration legend { font-weight: 700; font-size: 15px; padding: 0; margin-bottom: 4px; }
 .form-actions { justify-content: flex-end; }

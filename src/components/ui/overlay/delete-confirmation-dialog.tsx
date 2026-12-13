@@ -1,15 +1,13 @@
 "use client";
 
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/overlay/alert-dialog";
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/overlay/dialog";
 import { Button } from "@/components/ui/primitives/button";
 
 interface DeleteConfirmationDialogProps {
@@ -22,6 +20,12 @@ interface DeleteConfirmationDialogProps {
     className?: string;
 }
 
+/**
+ * Delete confirmation modeled on the patient management system's
+ * component, built on the Radix Dialog primitive so clicking the
+ * whole backdrop (outside the dialog) dismisses it, unlike the
+ * source's AlertDialog which deliberately blocks outside-click close.
+ */
 export function DeleteConfirmationDialog({
     open,
     onOpenChange,
@@ -31,27 +35,34 @@ export function DeleteConfirmationDialog({
     isDeleting = false,
     className,
 }: DeleteConfirmationDialogProps) {
+    const dismiss = () => { if (!isDeleting) onOpenChange(false); };
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent className={className}>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
-                    <AlertDialogDescription>{description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                className={className}
+                onPointerDownOutside={dismiss}
+                onInteractOutside={dismiss}
+            >
+                <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" size="sm" disabled={isDeleting} onClick={() => onOpenChange(false)}>
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="destructive" size="sm"
                         onClick={(e) => {
                             e.preventDefault();
                             onConfirm();
                         }}
                         disabled={isDeleting}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     >
                         {isDeleting ? "Deleting..." : "Delete"}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }

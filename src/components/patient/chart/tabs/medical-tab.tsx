@@ -1,123 +1,75 @@
-import { useEffect, useState, type FormEvent } from "react";
 import { Patient } from "@/types/patient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/layout/card";
 import { Badge } from "@/components/ui/feedback/badge";
-import { Button } from "@/components/ui/primitives/button";
-import { Pencil } from "lucide-react";
-import { updatePatient } from "@/directory-api";
-import {
-    MedicalFields, VitalsFields,
-    applyPatientSection, registrationFromPatient,
-} from "@/new-patient";
-import type { EditSignal } from "./profile-tab";
+import { updatePatient, type PatientRegistration } from "@/directory-api";
+import { InlineField, ListInlineField } from "@/components/patient/chart/inline-field";
+import { registrationFromPatient } from "@/new-patient";
 
-/** Medical tab with in-place editing for Medical History and Vitals cards. */
-export function PatientMedical({ patient, editSignal, onPatientUpdated }: {
+/** Medical tab: per-field in-place editing for history lists and vitals. */
+export function PatientMedical({ patient, editRequest, onPatientUpdated }: {
     patient: Patient;
-    editSignal: EditSignal | null;
+    editRequest: { field: string; nonce: number } | null;
     onPatientUpdated: (patient: Patient) => void;
 }) {
     const history = patient.medicalHistory;
     const vitals = patient.vitals;
-    const [editingSection, setEditingSection] = useState<"medical" | "vitals" | null>(null);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
 
-    useEffect(() => {
-        if (editSignal && (editSignal.section === "medical" || editSignal.section === "vitals")) {
-            setEditingSection(editSignal.section);
-            setError("");
-        }
-        // editSignal.nonce is the trigger.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editSignal?.nonce]);
-
-    async function saveSection(event: FormEvent<HTMLFormElement>, section: "medical" | "vitals") {
-        event.preventDefault();
-        if (saving) return;
+    const save = async (apply: (registration: PatientRegistration) => void) => {
         const registration = registrationFromPatient(patient);
-        applyPatientSection(registration, patient, section, new FormData(event.currentTarget));
-        setSaving(true);
-        setError("");
-        try {
-            onPatientUpdated(await updatePatient(patient.id, registration));
-            setEditingSection(null);
-        } catch (reason) {
-            setError(reason instanceof Error ? reason.message : "Could not save the patient.");
-        } finally {
-            setSaving(false);
-        }
-    }
+        apply(registration);
+        onPatientUpdated(await updatePatient(patient.id, registration));
+    };
 
-    const editButton = (section: "medical" | "vitals", label: string) => (
-        <Button
-            variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
-            onClick={() => { setEditingSection(section); setError(""); }}
-            aria-label={`Edit ${label}`} title={`Edit ${label}`}
-        >
-            <Pencil className="h-4 w-4" />
-        </Button>
+    const historyField = (label: string, key: "allergies" | "medications" | "conditions" | "surgeries") => (
+        <ListInlineField
+            key={`${key}-${editRequest?.nonce ?? 0}`}
+            autoEdit={editRequest?.field === key}
+            label={label}
+            values={history?.[key] ?? []}
+            onSave={async values => save(reg => {
+                reg.chart.medical_history = {
+                    ...((reg.chart.medical_history as Record<string, unknown> | undefined) ?? {}),
+                    [key]: values,
+                };
+            })}
+        />
     );
 
-    const editor = (section: "medical" | "vitals", fields: React.ReactNode) => (
-        <form className="registration" onSubmit={event => saveSection(event, section)} autoComplete="off">
-            {fields}
-            {error && <p role="alert">{error}</p>}
-            <div className="form-actions">
-                <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditingSection(null)}>Cancel</Button>
-                <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
-            </div>
-        </form>
-    );
-
-    const listField = (label: string, values?: string[]) => (
-        <div className="space-y-2" key={label}>
-            <p className="text-sm font-medium">{label}</p>
-            {values?.length ? (
-                <div className="flex flex-wrap gap-1.5">
-                    {values.map(value => (
-                        <Badge key={value} variant="secondary" className="text-sm py-0.5 px-2">{value}</Badge>
-                    ))}
-                </div>
-            ) : (
-                <p className="text-sm text-muted-foreground italic">None recorded</p>
-            )}
-        </div>
-    );
-
-    const vitalsField = (label: string, value?: string) => (
-        <div className="space-y-2" key={label}>
-            <p className="text-sm font-medium">{label}</p>
-            <p className="text-sm text-muted-foreground">{value || "—"}</p>
-        </div>
+    const vitalsField = (label: string, key: "height" | "weight" | "blood_pressure" | "heart_rate" | "temperature", value?: string) => (
+        <InlineField
+            key={`${key}-${editRequest?.nonce ?? 0}`}
+            autoEdit={editRequest?.field === key}
+            label={label}
+            value={value ?? ""}
+            onSave={async next => save(reg => {
+                reg.chart.vitals = {
+                    ...((reg.chart.vitals as Record<string, unknown> | undefined) ?? {}),
+                    [key]: next,
+                    last_updated: (reg.chart.vitals as Record<string, unknown> | undefined)?.last_updated as string || new Date().toISOString().slice(0, 10),
+                };
+            })}
+        />
     );
 
     return (
         <div className="space-y-4 md:space-y-6">
             <Card className="transition-all duration-300 border-muted/50 shadow-sm">
                 <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Medical History</CardTitle>
-                        {editingSection !== "medical" && editButton("medical", "Medical history")}
-                    </div>
+                    <CardTitle>Medical History</CardTitle>
                 </CardHeader>
-                <CardContent>
-                    {editingSection === "medical" ? editor("medical", <MedicalFields patient={patient} />) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {listField("Allergies", history?.allergies)}
-                            {listField("Medications", history?.medications)}
-                            {listField("Conditions", history?.conditions)}
-                            {listField("Surgeries", history?.surgeries)}
-                            {!!history?.customAttributes?.length && (
-                                <div className="space-y-2 md:col-span-2">
-                                    <p className="text-sm font-medium">Custom Attributes</p>
-                                    {history.customAttributes.map(attribute => (
-                                        <p className="text-sm text-muted-foreground" key={attribute.id || attribute.label}>
-                                            <strong>{attribute.label}:</strong> {attribute.value}
-                                        </p>
-                                    ))}
-                                </div>
-                            )}
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {historyField("Allergies", "allergies")}
+                    {historyField("Medications", "medications")}
+                    {historyField("Conditions", "conditions")}
+                    {historyField("Surgeries", "surgeries")}
+                    {!!history?.customAttributes?.length && (
+                        <div className="space-y-2 md:col-span-2">
+                            <p className="text-sm font-medium">Custom Attributes</p>
+                            {history.customAttributes.map(attribute => (
+                                <p className="text-sm text-muted-foreground" key={attribute.id || attribute.label}>
+                                    <strong>{attribute.label}:</strong> {attribute.value}
+                                </p>
+                            ))}
                         </div>
                     )}
                 </CardContent>
@@ -125,21 +77,14 @@ export function PatientMedical({ patient, editSignal, onPatientUpdated }: {
 
             <Card className="transition-all duration-300 border-muted/50 shadow-sm">
                 <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Vitals{vitals?.lastUpdated ? ` (updated ${vitals.lastUpdated})` : ""}</CardTitle>
-                        {editingSection !== "vitals" && editButton("vitals", "Vitals")}
-                    </div>
+                    <CardTitle>Vitals{vitals?.lastUpdated ? ` (updated ${vitals.lastUpdated})` : ""}</CardTitle>
                 </CardHeader>
-                <CardContent>
-                    {editingSection === "vitals" ? editor("vitals", <VitalsFields patient={patient} />) : (
-                        <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-                            {vitalsField("Height", vitals?.height)}
-                            {vitalsField("Weight", vitals?.weight)}
-                            {vitalsField("Blood Pressure", vitals?.bloodPressure)}
-                            {vitalsField("Heart Rate", vitals?.heartRate)}
-                            {vitalsField("Temperature", vitals?.temperature)}
-                        </div>
-                    )}
+                <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-6">
+                    {vitalsField("Height", "height", vitals?.height)}
+                    {vitalsField("Weight", "weight", vitals?.weight)}
+                    {vitalsField("Blood Pressure", "blood_pressure", vitals?.bloodPressure)}
+                    {vitalsField("Heart Rate", "heart_rate", vitals?.heartRate)}
+                    {vitalsField("Temperature", "temperature", vitals?.temperature)}
                 </CardContent>
             </Card>
 

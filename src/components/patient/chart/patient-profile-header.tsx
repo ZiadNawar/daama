@@ -9,7 +9,7 @@ import { getStatusLabel, getStatusBadgeClassName, getStatusBadgeVariant, getEffe
 interface PatientProfileHeaderProps {
   patient: Patient;
   onBack: () => void;
-  onEditSection: (section: import("@/new-patient").PatientEditSection) => void;
+  onEditPersonal: () => void;
 }
 
 
@@ -21,7 +21,7 @@ interface PatientProfileHeaderProps {
 export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
   patient,
   onBack,
-  onEditSection,
+  onEditPersonal,
 }) => {
   // Calculate effective status from patient data
   const effectiveStatus = getEffectiveStatus(patient);
@@ -31,19 +31,25 @@ export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
 
   return (
     <>
-      {/* Single Row Header */}
-      <div className="relative flex items-center gap-5 px-5 py-4 border-b border-border/50 bg-card/30">
-        {/* Back Button - first in the row: this is a page, not an overlay */}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          aria-label="Back to patients"
-          className="shrink-0 gap-2 -ml-2 text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="hidden sm:inline">Patients</span>
-        </Button>
+      {/* Actions line above the patient details: Back left, Edit right. */}
+      <div className="border-b border-border/50 bg-card/30">
+        <div className="flex items-center justify-between px-5 pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            aria-label="Back to patients"
+            className="shrink-0 gap-2 -ml-3 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Patients</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={onEditPersonal} className="gap-2">
+            <Pencil className="h-4 w-4" />
+            <span className="hidden xl:inline">Edit patient</span>
+          </Button>
+        </div>
+        <div className="flex items-center gap-5 px-5 py-4">
 
         {/* Large Avatar */}
         <Avatar className="h-20 w-20 shrink-0 border-2 border-primary/20 shadow-lg">
@@ -66,7 +72,7 @@ export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
               <User className="h-3.5 w-3.5 text-primary/70" />
-              <span><strong>Gender:</strong> {patient.info.gender || "-"}</span>
+              <span><strong>Gender:</strong> {patient.info.gender ? patient.info.gender[0].toUpperCase() + patient.info.gender.slice(1) : "Not recorded"}</span>
             </div>
             <div className="flex items-center gap-2 text-muted-foreground">
               <Calendar className="h-3.5 w-3.5 text-primary/70" />
@@ -107,12 +113,6 @@ export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
           <PatientClinicalSummary patient={patient} />
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
-          <Button variant="outline" size="sm" onClick={() => onEditSection("personal")} className="gap-2">
-            <Pencil className="h-4 w-4" />
-            <span className="hidden xl:inline">Edit patient</span>
-          </Button>
         </div>
       </div>
 

@@ -6,7 +6,7 @@ export interface PatientRegistration {
   phone: string | null;
   age: number | null;
   date_of_birth: string | null;
-  gender: "male" | "female" | "other" | null;
+  gender: "male" | "female" | null;
   status: PatientStatus | null;
   external_id: string | null;
   address: string | null;
