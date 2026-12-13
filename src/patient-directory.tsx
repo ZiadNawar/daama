@@ -9,7 +9,8 @@ import { Button } from "./components/ui/primitives/button";
 import { searchPatients } from "./lib/utils/search-patients";
 import type { Patient } from "./types/patient";
 import type { Appointment } from "./types/appointment";
-import { listPatients } from "./directory-api";
+import { listPatients, deletePatient } from "./directory-api";
+import { DeleteConfirmationDialog } from "@/components/ui/overlay/delete-confirmation-dialog";
 import { listAppointments } from "./calendar-api";
 import { PatientForm } from "./new-patient";
 
@@ -44,6 +45,8 @@ function PatientDirectory() {
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Patient | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [query, setQuery] = useState("");
   const [route, setRoute] = useState<Route>(() => routeFromHash());
   const [collapsed, setCollapsed] = useState(false);
@@ -101,6 +104,25 @@ function PatientDirectory() {
   const closePatient = () => {
     window.history.pushState(null, "", window.location.pathname);
     setRoute({ kind: "directory" });
+  };
+  const confirmDelete = async () => {
+    if (!pendingDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deletePatient(pendingDelete.id);
+      const deletedId = pendingDelete.id;
+      setPatients(current => (current ?? []).filter(row => row.id !== deletedId));
+      setAppointments(current => current.filter(row => row.patientId !== deletedId));
+      if (route.kind === "patient" && route.id === deletedId) closePatient();
+      setPendingDelete(null);
+      setEditing(null);
+    } catch (reason) {
+      setPendingDelete(null);
+      setError(reason instanceof Error ? reason.message : "Could not delete the patient.");
+      setAttempt(n => n + 1);
+    } finally {
+      setIsDeleting(false);
+    }
   };
   const saveAppointment = (saved: Appointment) => {
     setAppointments(current => [...current.filter(row => row.id !== saved.id), saved]
@@ -203,7 +225,12 @@ function PatientDirectory() {
                 )}
                 {!error && !patients && <p role="status">Loading patients…</p>}
                 {patients && <>
-                  <PatientList patients={matches} canEdit={false} onSelectPatient={openPatient} onViewProfile={openPatient} />
+                  <PatientList
+                    patients={matches}
+                    onSelectPatient={(patient) => setEditing(patient)}
+                    onViewProfile={openPatient}
+                    onDelete={(patient) => setPendingDelete(patient)}
+                  />
                   <span className="sr-only" role="status">{matches.length} matching patients</span>
                 </>}
               </section>
@@ -214,6 +241,14 @@ function PatientDirectory() {
 
       {(adding || editing) && <PatientForm patient={editing ?? undefined}
         onClose={() => { setAdding(false); setEditing(null); }} onSaved={savePatient} />}
+      <DeleteConfirmationDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        onConfirm={confirmDelete}
+        isDeleting={isDeleting}
+        title={pendingDelete ? `Delete ${pendingDelete.info.name}?` : "Are you sure?"}
+        description="This will permanently delete the patient and their appointments. This action cannot be undone."
+      />
     </div>
   );
 }

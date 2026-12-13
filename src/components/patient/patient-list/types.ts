@@ -19,7 +19,6 @@ export interface PatientRowProps {
 export interface PatientActionsProps {
   patient: Patient;
   onSelectPatient: (patient: Patient) => void;
-  onViewProfile: (patient: Patient) => void;
   canEdit: boolean;
   onDelete?: (patient: Patient) => void;
   variant: "desktop" | "mobile";

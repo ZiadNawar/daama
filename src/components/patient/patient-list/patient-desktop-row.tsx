@@ -53,7 +53,6 @@ export function PatientDesktopRow({
       <PatientActions
         patient={patient}
         onSelectPatient={onSelectPatient}
-        onViewProfile={onViewProfile}
         canEdit={canEdit}
         onDelete={onDelete}
         variant="desktop"

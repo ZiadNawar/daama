@@ -100,6 +100,15 @@ def update(patient_id: UUID, patient: PatientRegistration, request: Request) -> 
         raise HTTPException(404, "Patient not found.") from None
 
 
+@app.delete("/api/patients/{patient_id}", dependencies=[Depends(staff)], status_code=204)
+def delete_patient(patient_id: UUID, request: Request):
+    try:
+        request.app.state.store.delete(patient_id)
+    except PatientNotFound:
+        raise HTTPException(404, "Patient not found.") from None
+    return Response(status_code=204)
+
+
 @app.get("/api/appointments", dependencies=[Depends(staff)])
 def list_appointments(
     request: Request,

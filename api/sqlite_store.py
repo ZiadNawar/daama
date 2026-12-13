@@ -135,6 +135,13 @@ class SqlitePatientStore:
                              (str(patient_id),)).fetchone()
             return record(row)
 
+    def delete(self, patient_id: UUID) -> None:
+        with self.connection() as db:
+            db.execute("DELETE FROM appointments WHERE patient_id = ?", (str(patient_id),))
+            cursor = db.execute("DELETE FROM patients WHERE id = ?", (str(patient_id),))
+            if cursor.rowcount == 0:
+                raise PatientNotFound
+
 
 def appointment_record(row: sqlite3.Row) -> AppointmentRecord:
     return AppointmentRecord(**{**dict(row), "id": UUID(row["id"])})

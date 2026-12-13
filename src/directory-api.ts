@@ -116,6 +116,11 @@ export async function registerPatient(id: string, registration: PatientRegistrat
   return directoryPatient(await response.json());
 }
 
+export async function deletePatient(id: string): Promise<void> {
+  const response = await fetch("./api/patients/" + id, { method: "DELETE" });
+  checkResponse(response);
+}
+
 export async function updatePatient(id: string, registration: PatientRegistration): Promise<Patient> {
   const response = await fetch("./api/patients/" + id, {
     method: "PATCH",

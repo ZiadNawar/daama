@@ -116,6 +116,13 @@ class PostgresPatientStore:
                              (patient_id,)).fetchone()
             return PatientRecord(**row)
 
+    def delete(self, patient_id: UUID) -> None:
+        with connection() as db:
+            db.execute("DELETE FROM appointments WHERE patient_id = %s", (patient_id,))
+            cursor = db.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
+            if cursor.rowcount == 0:
+                raise PatientNotFound
+
 
 def appointment_record(row: dict) -> AppointmentRecord:
     return AppointmentRecord(**{**row, "patient_id": str(row["patient_id"])})

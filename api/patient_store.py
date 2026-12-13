@@ -199,3 +199,6 @@ class PatientStore(Protocol):
     def update(self, patient_id: UUID, patient: PatientRegistration) -> PatientRecord:
         """Replace an existing record. Raises PatientNotFound when absent."""
         ...
+    def delete(self, patient_id: UUID) -> None:
+        """Delete a patient and their appointments. Raises PatientNotFound when absent."""
+        ...
