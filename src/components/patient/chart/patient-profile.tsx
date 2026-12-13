@@ -21,7 +21,7 @@ interface PatientProfileProps {
     patient: Patient;
     appointments?: import("@/types/appointment").Appointment[];
     onClose: () => void;
-    onEdit: () => void;
+    onEditSection: (section: import("@/new-patient").PatientEditSection) => void;
 }
 
 const TabWrapper = ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -35,7 +35,7 @@ const TabWrapper = ({ children, className }: { children: ReactNode; className?: 
  * (inline mode) with the tabs Daama has data for. Appointments, financial,
  * correspondence, and tasks stay in the cloud system only.
  */
-export function PatientProfile({ patient, appointments = [], onClose, onEdit }: PatientProfileProps) {
+export function PatientProfile({ patient, appointments = [], onClose, onEditSection }: PatientProfileProps) {
     const [activeTab, setActiveTab] = useState(
         () => localStorage.getItem(`patient_tab_${patient.id}`) || "medical"
     );
@@ -52,7 +52,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEdit }: 
             icon: User,
             content: (
                 <TabWrapper className="space-y-4 md:space-y-6">
-                    <PatientProfileTab patient={patient} />
+                    <PatientProfileTab patient={patient} onEditSection={onEditSection} />
                 </TabWrapper>
             ),
         },
@@ -62,7 +62,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEdit }: 
             icon: FileText,
             content: (
                 <TabWrapper className="space-y-4 md:space-y-6">
-                    <PatientMedical patient={patient} />
+                    <PatientMedical patient={patient} onEditSection={onEditSection} />
                 </TabWrapper>
             ),
         },
@@ -72,7 +72,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEdit }: 
             icon: Calendar,
             content: (
                 <TabWrapper>
-                    <PatientVisits patient={patient} appointments={appointments.filter(a => a.patientId === patient.id)} />
+                    <PatientVisits patient={patient} appointments={appointments.filter(a => a.patientId === patient.id)} onEditSection={onEditSection} />
                 </TabWrapper>
             ),
         },
@@ -110,7 +110,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEdit }: 
 
     return (
         <div className="flex flex-col h-full w-full bg-background overflow-hidden animate-fade-in">
-            <PatientProfileHeader patient={patient} onBack={onClose} onEdit={onEdit} />
+            <PatientProfileHeader patient={patient} onBack={onClose} onEditSection={onEditSection} />
             <div className="flex-1 overflow-y-auto px-2">
                 <PremiumTabs
                     value={activeTab}

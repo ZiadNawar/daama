@@ -12,7 +12,7 @@ import type { Appointment } from "./types/appointment";
 import { listPatients, deletePatient } from "./directory-api";
 import { DeleteConfirmationDialog } from "@/components/ui/overlay/delete-confirmation-dialog";
 import { listAppointments } from "./calendar-api";
-import { PatientForm } from "./new-patient";
+import { PatientForm, type PatientEditSection } from "./new-patient";
 
 type Route = { kind: "directory" } | { kind: "calendar" } | { kind: "patient"; id: string };
 
@@ -44,7 +44,7 @@ function PatientDirectory() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Patient | null>(null);
+  const [editing, setEditing] = useState<{ patient: Patient; section: PatientEditSection } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Patient | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [query, setQuery] = useState("");
@@ -186,7 +186,7 @@ function PatientDirectory() {
         <main className="flex-1 w-full overflow-x-hidden transition-all duration-300 overflow-y-auto p-0">
           {selected ? (
             <div className="animate-fade-in h-full w-full">
-              <PatientProfile patient={selected} appointments={appointments} onClose={closePatient} onEdit={() => setEditing(selected)} />
+              <PatientProfile patient={selected} appointments={appointments} onClose={closePatient} onEditSection={(section) => setEditing({ patient: selected, section })} />
             </div>
           ) : route.kind === "calendar" ? (
             <div className="animate-fade-in h-full w-full">
@@ -227,7 +227,7 @@ function PatientDirectory() {
                 {patients && <>
                   <PatientList
                     patients={matches}
-                    onSelectPatient={(patient) => setEditing(patient)}
+                    onSelectPatient={(patient) => setEditing({ patient, section: "personal" })}
                     onViewProfile={openPatient}
                     onDelete={(patient) => setPendingDelete(patient)}
                   />
@@ -239,7 +239,7 @@ function PatientDirectory() {
         </main>
       </div>
 
-      {(adding || editing) && <PatientForm patient={editing ?? undefined}
+      {(adding || editing) && <PatientForm patient={editing?.patient} section={editing?.section}
         onClose={() => { setAdding(false); setEditing(null); }} onSaved={savePatient} />}
       <DeleteConfirmationDialog
         open={pendingDelete !== null}

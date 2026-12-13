@@ -9,7 +9,7 @@ import { getStatusLabel, getStatusBadgeClassName, getStatusBadgeVariant, getEffe
 interface PatientProfileHeaderProps {
   patient: Patient;
   onBack: () => void;
-  onEdit: () => void;
+  onEditSection: (section: import("@/new-patient").PatientEditSection) => void;
 }
 
 
@@ -21,7 +21,7 @@ interface PatientProfileHeaderProps {
 export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
   patient,
   onBack,
-  onEdit,
+  onEditSection,
 }) => {
   // Calculate effective status from patient data
   const effectiveStatus = getEffectiveStatus(patient);
@@ -108,7 +108,7 @@ export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
 
         {/* Actions */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">
-          <Button variant="outline" size="sm" onClick={onEdit} className="gap-2">
+          <Button variant="outline" size="sm" onClick={() => onEditSection("personal")} className="gap-2">
             <Pencil className="h-4 w-4" />
             <span className="hidden xl:inline">Edit patient</span>
           </Button>

@@ -80,6 +80,7 @@ export function AppointmentForm({ patients, appointment, preset, onClose, onSave
 
   return (
     <dialog ref={dialog} onClose={onClose} onCancel={event => { if (saving) event.preventDefault(); }}
+      onClick={event => { if (event.target === dialog.current && !saving) dialog.current?.close(); }}
       aria-labelledby="appointment-title">
       <h2 id="appointment-title" className="text-lg font-semibold">{editing ? "Edit appointment" : "New appointment"}</h2>
       <form className="registration" onSubmit={submit} autoComplete="off">

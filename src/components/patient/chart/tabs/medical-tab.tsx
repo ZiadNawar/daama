@@ -1,9 +1,23 @@
 import { Patient } from "@/types/patient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/layout/card";
 import { Badge } from "@/components/ui/feedback/badge";
+import { Button } from "@/components/ui/primitives/button";
+import { Pencil } from "lucide-react";
+import type { PatientEditSection } from "@/new-patient";
 
 /** Medical tab: history, vitals, medical visits, oral health and orthodontic records. */
-export function PatientMedical({ patient }: { patient: Patient }) {
+export function PatientMedical({ patient, onEditSection }: {
+    patient: Patient;
+    onEditSection: (section: PatientEditSection) => void;
+}) {
+    const editButton = (section: PatientEditSection, label: string) => (
+        <Button
+            variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
+            onClick={() => onEditSection(section)} aria-label={`Edit ${label}`} title={`Edit ${label}`}
+        >
+            <Pencil className="h-4 w-4" />
+        </Button>
+    );
     const history = patient.medicalHistory;
     const vitals = patient.vitals;
 
@@ -33,7 +47,10 @@ export function PatientMedical({ patient }: { patient: Patient }) {
         <div className="space-y-4 md:space-y-6">
             <Card className="transition-all duration-300 border-muted/50 shadow-sm">
                 <CardHeader>
-                    <CardTitle>Medical History</CardTitle>
+                    <div className="flex items-center justify-between">
+                        <CardTitle>Medical History</CardTitle>
+                        {editButton("medical", "Medical history")}
+                    </div>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {listField("Allergies", history?.allergies)}
@@ -55,7 +72,10 @@ export function PatientMedical({ patient }: { patient: Patient }) {
 
             <Card className="transition-all duration-300 border-muted/50 shadow-sm">
                 <CardHeader>
-                    <CardTitle>Vitals{vitals?.lastUpdated ? ` (updated ${vitals.lastUpdated})` : ""}</CardTitle>
+                    <div className="flex items-center justify-between">
+                        <CardTitle>Vitals{vitals?.lastUpdated ? ` (updated ${vitals.lastUpdated})` : ""}</CardTitle>
+                        {editButton("vitals", "Vitals")}
+                    </div>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-6">
                     {vitalsField("Height", vitals?.height)}
