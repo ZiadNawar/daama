@@ -64,7 +64,8 @@ def conflicts(candidate: AppointmentInput, others: list[AppointmentInput]) -> bo
 class AppointmentStore(Protocol):
     """Appointments for the one local practice. Adapters also implement PatientStore."""
 
-    def list_appointments(self, from_date: str | None, to_date: str | None) -> list[AppointmentRecord]: ...
+    def list_appointments(self, from_date: str | None, to_date: str | None,
+                          patient_id: str | None = None) -> list[AppointmentRecord]: ...
     def register_appointment(self, appointment_id: UUID, appointment: AppointmentInput) -> AppointmentRecord:
         """Create once. Identical retry returns the record; ID reuse or overlap raises AppointmentConflict."""
         ...

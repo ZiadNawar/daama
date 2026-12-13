@@ -87,6 +87,14 @@ class PostgresPatientStore:
             rows = db.execute(f"SELECT id, {COLUMNS} FROM patients ORDER BY lower(name), id")
             return [PatientRecord(**row) for row in rows]
 
+    def get(self, patient_id: UUID) -> PatientRecord:
+        with connection() as db:
+            row = db.execute("SELECT id, " + COLUMNS + " FROM patients WHERE id = %s",
+                             (patient_id,)).fetchone()
+            if row is None:
+                raise PatientNotFound
+            return PatientRecord(**row)
+
     def register(self, patient_id: UUID, patient: PatientRegistration) -> PatientRecord:
         expected = PatientRecord(id=patient_id, **patient.model_dump())
         placeholders = ", ".join(f"%({column})s" for column in COLUMNS.split(", "))
@@ -148,13 +156,15 @@ def check_overlap(db, candidate: AppointmentInput, exclude_id: UUID) -> None:
 
 
 class PostgresAppointmentStore(PostgresPatientStore):
-    def list_appointments(self, from_date: str | None, to_date: str | None) -> list[AppointmentRecord]:
+    def list_appointments(self, from_date: str | None, to_date: str | None,
+                          patient_id: str | None = None) -> list[AppointmentRecord]:
         with connection() as db:
             rows = db.execute(f"""
                 SELECT id, {APPOINTMENT_COLUMNS} FROM appointments
                 WHERE (%s::text IS NULL OR date >= %s) AND (%s::text IS NULL OR date <= %s)
+                  AND (%s::uuid IS NULL OR patient_id = %s::uuid)
                 ORDER BY date, time, id
-            """, (from_date, from_date, to_date, to_date)).fetchall()
+            """, (from_date, from_date, to_date, to_date, patient_id, patient_id)).fetchall()
             return [appointment_record(row) for row in rows]
 
     def register_appointment(self, appointment_id: UUID, appointment: AppointmentInput) -> AppointmentRecord:

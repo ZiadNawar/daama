@@ -227,6 +227,11 @@ class PatientRecord(PatientRegistration):
     id: UUID
 
 
+class PatientSummary(PatientInput):
+    """List-view shape: identity/contact fields only, no chart payload."""
+    id: UUID
+
+
 class PatientConflict(Exception):
     """The ID already belongs to a different registration."""
 
@@ -245,6 +250,9 @@ class PatientStore(Protocol):
     def initialize(self) -> None: ...
     def ready(self) -> None: ...
     def list_patients(self) -> list[PatientRecord]: ...
+    def get(self, patient_id: UUID) -> PatientRecord:
+        """Fetch one full record (including chart). Raises PatientNotFound when absent."""
+        ...
     def register(self, patient_id: UUID, patient: PatientRegistration) -> PatientRecord:
         """Create once. An identical retry returns the record; different input raises PatientConflict."""
         ...

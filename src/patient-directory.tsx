@@ -9,7 +9,7 @@ import { Button } from "./components/ui/primitives/button";
 import { searchPatients } from "./lib/utils/search-patients";
 import type { Patient } from "./types/patient";
 import type { Appointment } from "./types/appointment";
-import { listPatients, deletePatient } from "./directory-api";
+import { listPatients, deletePatient, getPatient } from "./directory-api";
 import { DeleteConfirmationDialog } from "@/components/ui/overlay/delete-confirmation-dialog";
 import { listAppointments } from "./calendar-api";
 import { PatientForm, type PatientEditSection } from "./new-patient";
@@ -49,7 +49,10 @@ function initialTheme(): ThemePreference {
 function PatientDirectory() {
   const [theme, setTheme] = useState<ThemePreference>(() => initialTheme());
   const [patients, setPatients] = useState<Patient[] | null>(null);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [fullPatient, setFullPatient] = useState<Patient | null>(null);
+  const [patientNotFound, setPatientNotFound] = useState(false);
+  const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
+  const [visibleCount, setVisibleCount] = useState(60);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -60,22 +63,37 @@ function PatientDirectory() {
   const [collapsed, setCollapsed] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const matches = searchPatients(patients ?? [], query);
-  const selected = route.kind === "patient" ? patients?.find(row => row.id === route.id) ?? null : null;
+  const selected = route.kind === "patient" && fullPatient?.id === route.id ? fullPatient : null;
 
   useEffect(() => {
     const controller = new AbortController();
     setError("");
     listPatients(controller.signal).then(records => {
       if (!controller.signal.aborted) setPatients(records);
-      return listAppointments(controller.signal).catch(() => [] as Appointment[]);
-    }).then(records => {
-      if (!controller.signal.aborted && records) setAppointments(records);
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof TypeError ? "Could not reach the patient service."
         : reason instanceof Error ? reason.message : "Could not load patients.");
     });
     return () => controller.abort();
   }, [attempt]);
+
+  useEffect(() => { setVisibleCount(60); }, [query, attempt]);
+
+  const patientRouteId = route.kind === "patient" ? route.id : null;
+  useEffect(() => {
+    if (!patientRouteId) return;
+    const controller = new AbortController();
+    setPatientNotFound(false);
+    getPatient(patientRouteId, controller.signal).then(record => {
+      if (!controller.signal.aborted) setFullPatient(record);
+    }).catch(() => {
+      if (!controller.signal.aborted) setPatientNotFound(true);
+    });
+    listAppointments({ patientId: patientRouteId }, controller.signal)
+      .then(records => { if (!controller.signal.aborted) setPatientAppointments(records); })
+      .catch(() => { if (!controller.signal.aborted) setPatientAppointments([]); });
+    return () => controller.abort();
+  }, [patientRouteId]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -120,7 +138,7 @@ function PatientDirectory() {
       await deletePatient(pendingDelete.id);
       const deletedId = pendingDelete.id;
       setPatients(current => (current ?? []).filter(row => row.id !== deletedId));
-      setAppointments(current => current.filter(row => row.patientId !== deletedId));
+      if (fullPatient?.id === deletedId) setFullPatient(null);
       if (route.kind === "patient" && route.id === deletedId) closePatient();
       setPendingDelete(null);
     } catch (reason) {
@@ -131,22 +149,17 @@ function PatientDirectory() {
       setIsDeleting(false);
     }
   };
-  const saveAppointment = (saved: Appointment) => {
-    setAppointments(current => [...current.filter(row => row.id !== saved.id), saved]
-      .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)));
-  };
-  const deleteSavedAppointment = (id: string) => {
-    setAppointments(current => current.filter(row => row.id !== id));
-  };
   const savePatient = (saved: Patient) => {
     setPatients(current => [...(current ?? []).filter(row => row.id !== saved.id), saved]
       .sort((a, b) => a.info.name.localeCompare(b.info.name)));
+    setFullPatient(saved);
     setAdding(false);
     openPatient(saved);
   };
   const updatePatientRecord = (updated: Patient) => {
     setPatients(current => [...(current ?? []).filter(row => row.id !== updated.id), updated]
       .sort((a, b) => a.info.name.localeCompare(b.info.name)));
+    setFullPatient(updated);
   };
 
   return (
@@ -197,7 +210,7 @@ function PatientDirectory() {
             <div className="animate-fade-in h-full w-full">
               <PatientProfile
                 patient={selected}
-                appointments={appointments}
+                appointments={patientAppointments}
                 editSection={route.kind === "patient" ? route.edit : null}
                 onClose={closePatient}
                 onPatientUpdated={updatePatientRecord}
@@ -205,26 +218,25 @@ function PatientDirectory() {
             </div>
           ) : route.kind === "calendar" ? (
             <div className="animate-fade-in h-full w-full">
-              <CalendarPage
-                patients={patients ?? []}
-                appointments={appointments}
-                onSaved={saveAppointment}
-                onDeleted={deleteSavedAppointment}
-              />
+              <CalendarPage patients={patients ?? []} />
             </div>
-          ) : route.kind === "patient" && patients ? (
-            <div className="flex items-center justify-center h-full w-full">
-              <div className="text-center space-y-4">
-                <p className="text-lg font-medium text-destructive">Failed to load patient details.</p>
-                <button
-                  type="button"
-                  onClick={closePatient}
-                  className="text-sm text-primary underline hover:no-underline"
-                >
-                  Go back to Patients
-                </button>
+          ) : route.kind === "patient" ? (
+            patientNotFound ? (
+              <div className="flex items-center justify-center h-full w-full">
+                <div className="text-center space-y-4">
+                  <p className="text-lg font-medium text-destructive">Failed to load patient details.</p>
+                  <button
+                    type="button"
+                    onClick={closePatient}
+                    className="text-sm text-primary underline hover:no-underline"
+                  >
+                    Go back to Patients
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="p-6"><p role="status">Loading patient…</p></div>
+            )
           ) : (
             <div className="mx-auto w-full max-w-[1190px] px-4 py-6 md:px-6">
               <div className="page-head">
@@ -241,11 +253,17 @@ function PatientDirectory() {
                 {!error && !patients && <p role="status">Loading patients…</p>}
                 {patients && <>
                   <PatientList
-                    patients={matches}
+                    patients={matches.slice(0, visibleCount)}
+                    totalCount={matches.length}
                     onSelectPatient={(patient) => { window.location.hash = `/patients/${patient.id}?edit=personal`; }}
                     onViewProfile={openPatient}
                     onDelete={(patient) => setPendingDelete(patient)}
                   />
+                  {visibleCount < matches.length && (
+                    <Button variant="outline" size="sm" className="w-full mt-3" onClick={() => setVisibleCount(count => count + 60)}>
+                      Show more patients ({matches.length - visibleCount} remaining)
+                    </Button>
+                  )}
                   <span className="sr-only" role="status">{matches.length} matching patients</span>
                 </>}
               </section>

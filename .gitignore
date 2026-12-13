@@ -11,3 +11,4 @@ __tests__/
 test-results/
 playwright-report/
 __pycache__/
+local-benchmarks/

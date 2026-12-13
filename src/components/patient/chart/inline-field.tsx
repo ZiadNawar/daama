@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/inputs/input";
 import { Textarea } from "@/components/ui/inputs/textarea";
 import { Badge } from "@/components/ui/feedback/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/inputs/select";
 import { Check, Pencil, Plus, X } from "lucide-react";
 
 interface InlineFieldProps {
@@ -104,16 +105,18 @@ export function InlineField({
                 </span>
             </p>
             {type === "select" ? (
-                <select
-                    name="field_value" required={required} autoFocus value={draft}
-                    onChange={event => setDraft(event.target.value)}
-                    className="registration-select"
-                    onKeyDown={event => { if (event.key === "Escape") setEditing(false); }}
+                <Select
+                    value={draft || "__none"}
+                    onValueChange={value => setDraft(value === "__none" ? "" : value)}
+                    required={required}
                 >
-                    {(options ?? []).map(option => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                </select>
+                    <SelectTrigger className="w-full" autoFocus><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                        {(options ?? []).map(option => (
+                            <SelectItem key={option.value || "__none"} value={option.value || "__none"}>{option.label}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             ) : type === "textarea" ? (
                 <Textarea
                     name="field_value" required={required} autoFocus rows={3} value={draft}

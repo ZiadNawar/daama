@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { createAppointment, deleteAppointment, updateAppointment } from "@/calendar-api";
 import { TREATMENT_TYPES } from "@/components/calendar/types";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/inputs/input";
 import { Textarea } from "@/components/ui/inputs/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/overlay/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/inputs/select";
 import { formatLocalDate } from "@/utils/date-format";
 import type { Appointment } from "@/types/appointment";
 import type { Patient } from "@/types/patient";
@@ -20,14 +22,11 @@ export function AppointmentForm({ patients, appointment, preset, onClose, onSave
   onSaved: (appointment: Appointment) => void;
   onDeleted: (id: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [id] = useState(() => appointment?.id ?? crypto.randomUUID());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const editing = Boolean(appointment);
-
-  useEffect(() => { dialog.current?.showModal(); }, []);
 
   const initialDate = appointment?.date ?? (preset ? formatLocalDate(preset) : formatLocalDate());
   const initialTime = appointment?.time ?? (preset
@@ -79,26 +78,36 @@ export function AppointmentForm({ patients, appointment, preset, onClose, onSave
   }
 
   return (
-    <dialog ref={dialog} onClose={onClose} onCancel={event => { if (saving) event.preventDefault(); }}
-      onClick={event => { if (event.target === dialog.current && !saving) dialog.current?.close(); }}
-      aria-labelledby="appointment-title">
-      <h2 id="appointment-title" className="text-lg font-semibold">{editing ? "Edit appointment" : "New appointment"}</h2>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent
+        className="sm:max-w-2xl md:max-w-2xl lg:max-w-2xl max-h-[90vh] overflow-y-auto"
+        onPointerDownOutside={event => { if (saving) event.preventDefault(); }}
+        onInteractOutside={event => { if (saving) event.preventDefault(); }}
+      >
       <form className="registration" onSubmit={submit} autoComplete="off">
+        <DialogHeader>
+          <DialogTitle>{editing ? "Edit appointment" : "New appointment"}</DialogTitle>
+        </DialogHeader>
         <label>Patient *
-          <select name="patient_id" required defaultValue={appointment?.patientId ?? ""}>
-            <option value="" disabled>Select a patient</option>
-            {patients.map(patient => (
-              <option key={patient.id} value={patient.id}>{patient.info.name}</option>
-            ))}
-          </select>
+          <Select name="patient_id" required defaultValue={appointment?.patientId}>
+            <SelectTrigger><SelectValue placeholder="Select a patient" /></SelectTrigger>
+            <SelectContent>
+              {patients.map(patient => (
+                <SelectItem key={patient.id} value={patient.id}>{patient.info.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         <label>Status
-          <select name="status" defaultValue={appointment?.status ?? "scheduled"}>
-            <option value="scheduled">Scheduled</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="no-show">No Show</option>
-          </select>
+          <Select name="status" defaultValue={appointment?.status ?? "scheduled"}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="scheduled">Scheduled</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="no-show">No Show</SelectItem>
+            </SelectContent>
+          </Select>
         </label>
         <label>Date *
           <Input type="date" name="date" required defaultValue={initialDate} />
@@ -116,11 +125,14 @@ export function AppointmentForm({ patients, appointment, preset, onClose, onSave
           <Input type="number" name="chair_number" min={1} max={50} defaultValue={appointment?.chairNumber ?? ""} />
         </label>
         <label>Appointment Type *
-          <select name="type" defaultValue={appointment?.type ?? "Other"}>
-            {TREATMENT_TYPES.map(type => (
-              <option key={type} value={type}>{type}</option>
-            ))}
-          </select>
+          <Select name="type" defaultValue={appointment?.type ?? "Other"}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {TREATMENT_TYPES.map(type => (
+                <SelectItem key={type} value={type}>{type}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         <label>Notes
           <Textarea name="notes" placeholder="Additional notes about the appointment..." defaultValue={appointment?.notes ?? ""} />
@@ -133,11 +145,12 @@ export function AppointmentForm({ patients, appointment, preset, onClose, onSave
             </Button>
           )}
           <span className="flex gap-2 ml-auto">
-            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</Button>
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onClose}>Cancel</Button>
             <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save appointment"}</Button>
           </span>
         </div>
       </form>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   );
 }

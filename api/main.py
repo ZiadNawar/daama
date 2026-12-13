@@ -14,7 +14,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from appointment_store import AppointmentConflict, AppointmentInput, AppointmentRecord, UUID_PATTERN
 from document_files import delete_document, delete_for_patient, get_document, store_upload
 from patient_store import (
-    PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, StoreUnavailable,
+    PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, PatientSummary, StoreUnavailable,
 )
 
 
@@ -72,8 +72,18 @@ def health(request: Request):
 
 
 @app.get("/api/patients", dependencies=[Depends(staff)])
-def list_patients(request: Request) -> list[PatientRecord]:
-    return request.app.state.store.list_patients()
+def list_patients(request: Request) -> list[PatientSummary]:
+    # Slim list shape: no chart payload (fetch one patient for the full record).
+    return [PatientSummary(**row.model_dump(exclude={"chart"}))
+            for row in request.app.state.store.list_patients()]
+
+
+@app.get("/api/patients/{patient_id}", dependencies=[Depends(staff)])
+def get_patient(patient_id: UUID, request: Request) -> PatientRecord:
+    try:
+        return request.app.state.store.get(patient_id)
+    except PatientNotFound:
+        raise HTTPException(404, "Patient not found.") from None
 
 
 def require_json(request: Request) -> None:
@@ -162,8 +172,9 @@ def list_appointments(
     request: Request,
     from_date: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
     to_date: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
+    patient_id: Annotated[str | None, Query(pattern=UUID_PATTERN)] = None,
 ) -> list[AppointmentRecord]:
-    return request.app.state.store.list_appointments(from_date, to_date)
+    return request.app.state.store.list_appointments(from_date, to_date, patient_id)
 
 
 @app.put("/api/appointments/{appointment_id}", dependencies=[Depends(staff)])

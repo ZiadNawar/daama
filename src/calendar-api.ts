@@ -51,8 +51,16 @@ function checkResponse(response: Response) {
   throw new Error("The patient service is unavailable. Try again.");
 }
 
-export async function listAppointments(signal?: AbortSignal): Promise<Appointment[]> {
-  const response = await fetch("./api/appointments", { signal, cache: "no-store" });
+export async function listAppointments(
+  filter: { fromDate?: string; toDate?: string; patientId?: string } = {},
+  signal?: AbortSignal,
+): Promise<Appointment[]> {
+  const params = new URLSearchParams();
+  if (filter.fromDate) params.set("from_date", filter.fromDate);
+  if (filter.toDate) params.set("to_date", filter.toDate);
+  if (filter.patientId) params.set("patient_id", filter.patientId);
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  const response = await fetch("./api/appointments" + suffix, { signal, cache: "no-store" });
   checkResponse(response);
   const rows: StoredAppointment[] = await response.json();
   return rows.map(appointment);

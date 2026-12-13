@@ -12,6 +12,7 @@ import { PatientEmptyState } from "./patient-empty-state";
  */
 export function PatientList({
   patients,
+  totalCount,
   onSelectPatient,
   onViewProfile,
   canEdit = true,
@@ -19,7 +20,7 @@ export function PatientList({
 }: PatientListProps) {
   return (
     <div className="space-y-3">
-      <PatientListHeader count={patients.length} />
+      <PatientListHeader count={totalCount ?? patients.length} />
 
       <div className="flex flex-col">
         {patients.map((patient, idx) => (

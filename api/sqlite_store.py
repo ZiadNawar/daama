@@ -103,6 +103,14 @@ class SqlitePatientStore:
             rows = db.execute(f"SELECT id, {COLUMNS} FROM patients ORDER BY lower(name), id")
             return [record(row) for row in rows]
 
+    def get(self, patient_id: UUID) -> PatientRecord:
+        with self.connection() as db:
+            row = db.execute("SELECT id, " + COLUMNS + " FROM patients WHERE id = ?",
+                             (str(patient_id),)).fetchone()
+            if row is None:
+                raise PatientNotFound
+            return record(row)
+
     def register(self, patient_id: UUID, patient: PatientRegistration) -> PatientRecord:
         expected = PatientRecord(id=patient_id, **patient.model_dump())
         stored_values = expected.model_dump()
@@ -158,13 +166,15 @@ class SqliteAppointmentStore(SqlitePatientStore):
         if conflicts(candidate, [AppointmentInput(**dict(row)) for row in rows]):
             raise AppointmentConflict
 
-    def list_appointments(self, from_date: str | None, to_date: str | None) -> list[AppointmentRecord]:
+    def list_appointments(self, from_date: str | None, to_date: str | None,
+                          patient_id: str | None = None) -> list[AppointmentRecord]:
         with self.connection() as db:
             rows = db.execute(f"""
                 SELECT id, {APPOINTMENT_COLUMNS} FROM appointments
                 WHERE (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+                  AND (? IS NULL OR patient_id = ?)
                 ORDER BY date, time, id
-            """, (from_date, from_date, to_date, to_date)).fetchall()
+            """, (from_date, from_date, to_date, to_date, patient_id, patient_id)).fetchall()
             return [appointment_record(row) for row in rows]
 
     def register_appointment(self, appointment_id: UUID, appointment: AppointmentInput) -> AppointmentRecord:

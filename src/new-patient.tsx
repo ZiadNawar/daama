@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { registerPatient, type PatientRegistration } from "./directory-api";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/inputs/input";
 import { Textarea } from "@/components/ui/inputs/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/overlay/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/inputs/select";
 import { PATIENT_STATUS_CONFIG, type MedicalVisitHistory, type Patient, type PatientStatus } from "./types/patient";
 import { formatLocalDate } from "@/utils/date-format";
 
@@ -103,8 +105,10 @@ export function applyPatientSection(
     registration.date_of_birth = optional("date_of_birth");
     registration.age = ageFromDateOfBirth(value("date_of_birth"))
       ?? (value("age") ? Number(value("age")) : null);
-    registration.gender = (value("gender") || null) as PatientRegistration["gender"];
-    registration.status = (value("status") || null) as PatientStatus | null;
+    const gender = value("gender");
+    registration.gender = gender && gender !== "__none" ? gender as PatientRegistration["gender"] : null;
+    const status = value("status");
+    registration.status = status && status !== "__none" ? status as PatientStatus : null;
     registration.external_id = optional("external_id");
   }
   if (show("contact")) {
@@ -163,18 +167,24 @@ export function PersonalFields({ patient, dateOfBirth, onDateOfBirthChange }: {
         ? <label>Age<Input name="age" value={derivedAge} readOnly /></label>
         : <label>Age (optional)<Input type="number" name="age" min="0" max="130" step="1" defaultValue={patient?.info.age ?? ""} /></label>}
       <label>Gender (optional)
-        <select name="gender" defaultValue={patient?.info.gender ?? ""}>
-          <option value="">Not recorded</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
-        </select>
+        <Select name="gender" defaultValue={patient?.info.gender ?? "__none"}>
+          <SelectTrigger><SelectValue placeholder="Not recorded" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">Not recorded</SelectItem>
+            <SelectItem value="male">Male</SelectItem>
+            <SelectItem value="female">Female</SelectItem>
+          </SelectContent>
+        </Select>
       </label>
       <label>Status (optional)
-        <select name="status" defaultValue={patient?.status ?? ""}>
-          <option value="">Not recorded</option>
-          {Object.entries(PATIENT_STATUS_CONFIG).map(([value, { label }]) =>
-            <option key={value} value={value}>{label}</option>)}
-        </select>
+        <Select name="status" defaultValue={patient?.status ?? "__none"}>
+          <SelectTrigger><SelectValue placeholder="Not recorded" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">Not recorded</SelectItem>
+            {Object.entries(PATIENT_STATUS_CONFIG).map(([value, { label }]) =>
+              <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </label>
       <label>External ID (optional)<Input name="external_id" maxLength={64} placeholder="e.g. EXT-12345"
         defaultValue={patient && patient.externalId !== patient.id ? patient.externalId : ""} /></label>
@@ -255,14 +265,11 @@ export function PatientForm({ onClose, onSaved }: {
   onClose: () => void;
   onSaved: (patient: Patient) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [id] = useState(() => crypto.randomUUID());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [visits, setVisits] = useState<MedicalVisitHistory[]>([]);
-
-  useEffect(() => { dialog.current?.showModal(); }, []);
 
   function setVisit(index: number, field: keyof MedicalVisitHistory, value: string) {
     setVisits(current => current.map((visit, i) => i === index ? { ...visit, [field]: value } : visit));
@@ -285,11 +292,16 @@ export function PatientForm({ onClose, onSaved }: {
   }
 
   return (
-    <dialog ref={dialog} onClose={onClose} onCancel={event => { if (saving) event.preventDefault(); }}
-      onClick={event => { if (event.target === dialog.current && !saving) dialog.current?.close(); }}
-      aria-labelledby="registration-title">
-      <h2 id="registration-title" className="text-lg font-semibold">Add patient</h2>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent
+        className="sm:max-w-2xl md:max-w-2xl lg:max-w-2xl max-h-[90vh] overflow-y-auto"
+        onPointerDownOutside={event => { if (saving) event.preventDefault(); }}
+        onInteractOutside={event => { if (saving) event.preventDefault(); }}
+      >
       <form className="registration" onSubmit={submit} autoComplete="off">
+        <DialogHeader>
+          <DialogTitle>Add patient</DialogTitle>
+        </DialogHeader>
         <fieldset>
           <legend>Personal information</legend>
           <PersonalFields dateOfBirth={dateOfBirth} onDateOfBirthChange={setDateOfBirth} />
@@ -326,10 +338,11 @@ export function PatientForm({ onClose, onSaved }: {
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : "Save patient"}</Button>
         </div>
       </form>
-    </dialog>
+      </DialogContent>
+    </Dialog>
   );
 }

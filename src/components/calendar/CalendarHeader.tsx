@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/primitives/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/inputs/select";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { ViewMode } from "@/components/calendar/types";
 import { formatDayHeader, formatMonthHeader, formatWeekHeader } from "@/components/calendar/utils";
@@ -63,16 +64,16 @@ export function CalendarHeader({ date, view, onDateChange, onViewChange, onNewAp
                 </Button>
 
                 {/* View selector */}
-                <select
-                    value={view}
-                    onChange={(e) => onViewChange(e.target.value as ViewMode)}
-                    aria-label="Calendar view"
-                    className="w-28 md:w-32 text-xs md:text-sm h-8 border border-input rounded-md bg-transparent px-2 shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                >
-                    <option value="day">Day View</option>
-                    <option value="week">Week View</option>
-                    <option value="month">Month View</option>
-                </select>
+                <Select value={view} onValueChange={(value) => onViewChange(value as ViewMode)}>
+                    <SelectTrigger className="w-28 md:w-32 text-xs md:text-sm" aria-label="Calendar view">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="day">Day View</SelectItem>
+                        <SelectItem value="week">Week View</SelectItem>
+                        <SelectItem value="month">Month View</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </div>
     );

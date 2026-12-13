@@ -18,8 +18,9 @@ export interface PatientRegistration {
   chart: Record<string, unknown>;
 }
 
-interface StoredPatient extends PatientRegistration {
+interface StoredPatient extends Omit<PatientRegistration, "chart"> {
   id: string;
+  chart?: Record<string, unknown>;
 }
 
 function camelize(value: unknown): unknown {
@@ -105,6 +106,13 @@ export async function listPatients(signal: AbortSignal): Promise<Patient[]> {
   checkResponse(response);
   const rows: StoredPatient[] = await response.json();
   return rows.map(directoryPatient);
+}
+
+/** Full record including chart, fetched when a patient is opened. */
+export async function getPatient(id: string, signal?: AbortSignal): Promise<Patient> {
+  const response = await fetch("./api/patients/" + id, { signal, cache: "no-store" });
+  checkResponse(response);
+  return directoryPatient(await response.json());
 }
 
 export async function registerPatient(id: string, registration: PatientRegistration): Promise<Patient> {
