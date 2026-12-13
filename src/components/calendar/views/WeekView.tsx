@@ -61,11 +61,13 @@ function WeekEvent({ event, startHour, onEventClick }: {
             style={computeWeekEventStyle(event, startHour)}
         >
             <div className="p-0.5 h-full overflow-hidden" onClick={(e) => { e.stopPropagation(); onEventClick?.(event); }}>
-                <div className="font-medium truncate text-[10px]">{appointmentTitle(event)}</div>
-                <div className="text-[9px] text-muted-foreground">
-                    {appointmentStart(event).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    {event.doctorName ? ` · ${event.doctorName}` : ""}
-                </div>
+                <div className="font-medium truncate text-[11px] leading-tight">{appointmentTitle(event)}</div>
+                {event.duration >= 30 && (
+                    <div className="text-[10px] leading-tight text-foreground/70">
+                        {appointmentStart(event).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {event.doctorName ? ` · ${event.doctorName}` : ""}
+                    </div>
+                )}
             </div>
         </div>
     );

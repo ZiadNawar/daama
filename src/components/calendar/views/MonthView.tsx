@@ -79,6 +79,7 @@ export function MonthView({ date, events, onEventClick, onSlotClick }: MonthView
                                     {dayEvents.slice(0, 2).map(event => (
                                         <div
                                             key={event.id}
+                                            title={`${event.time} ${appointmentTitle(event)}`}
                                             className="text-[10px] truncate rounded bg-primary/10 border border-primary/20 px-1 py-px"
                                             onClick={(e) => { e.stopPropagation(); onEventClick?.(event); }}
                                         >

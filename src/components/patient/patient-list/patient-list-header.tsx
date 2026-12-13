@@ -20,7 +20,7 @@ export function PatientListHeader({ count }: PatientListHeaderProps) {
       </div>
 
       {/* ── Column header (desktop only) ──────────────────── */}
-      <div className="hidden lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1fr)_auto] gap-4 items-center px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 border-b border-border/60 bg-muted/30 rounded-t-xl">
+      <div className="hidden lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1fr)_auto] gap-4 items-center px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground dark:text-muted-foreground/80 border-b border-border/60 bg-muted/30 rounded-t-xl">
         <span>Patient</span>
         <span>Condition</span>
         <span>Phone</span>

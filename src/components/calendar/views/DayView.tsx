@@ -82,13 +82,15 @@ export function DayView({ date, events, startHour, endHour, onEventClick, onSlot
                             >
                                 <div className="p-1 h-full overflow-hidden">
                                     <div className="font-semibold truncate">{appointmentTitle(event)}</div>
-                                    <div className="text-[10px] text-muted-foreground">
-                                        {start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                        {" – "}
-                                        {end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                        {event.doctorName ? ` · ${event.doctorName}` : ""}
-                                    </div>
-                                    {event.notes && <div className="text-[10px] text-muted-foreground truncate">{event.notes}</div>}
+                                    {event.duration >= 30 && (
+                                        <div className="text-[10px] text-foreground/70">
+                                            {start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                            {" – "}
+                                            {end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                            {event.doctorName ? ` · ${event.doctorName}` : ""}
+                                        </div>
+                                    )}
+                                    {event.duration >= 45 && event.notes && <div className="text-[10px] text-foreground/70 truncate">{event.notes}</div>}
                                 </div>
                             </div>
                         );
