@@ -1,4 +1,4 @@
-import { Users, ChevronRight, ChevronLeft } from "lucide-react";
+import { Users, Calendar, ChevronRight, ChevronLeft } from "lucide-react";
 import { SidebarNavButton } from "./SidebarNavButton";
 import { Avatar, AvatarFallback } from "@/components/ui/feedback/avatar";
 import { Button } from "@/components/ui/primitives/button";
@@ -11,11 +11,13 @@ import { Button } from "@/components/ui/primitives/button";
 export function Sidebar({
   collapsed,
   setCollapsed,
-  onPatients,
+  activeView,
+  onView,
 }: {
   collapsed: boolean;
   setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
-  onPatients: () => void;
+  activeView: "patients" | "calendar";
+  onView: (view: "patients" | "calendar") => void;
 }) {
   return (
     <aside
@@ -29,8 +31,15 @@ export function Sidebar({
           <SidebarNavButton
             label={collapsed ? "" : "Patients"}
             icon={Users}
-            active
-            onClick={onPatients}
+            active={activeView === "patients"}
+            onClick={() => onView("patients")}
+            collapsed={collapsed}
+          />
+          <SidebarNavButton
+            label={collapsed ? "" : "Calendar"}
+            icon={Calendar}
+            active={activeView === "calendar"}
+            onClick={() => onView("calendar")}
             collapsed={collapsed}
           />
         </nav>

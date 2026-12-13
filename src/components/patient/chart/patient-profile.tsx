@@ -19,6 +19,7 @@ import {
 
 interface PatientProfileProps {
     patient: Patient;
+    appointments?: import("@/types/appointment").Appointment[];
     onClose: () => void;
     onEdit: () => void;
 }
@@ -34,7 +35,7 @@ const TabWrapper = ({ children, className }: { children: ReactNode; className?: 
  * (inline mode) with the tabs Daama has data for. Appointments, financial,
  * correspondence, and tasks stay in the cloud system only.
  */
-export function PatientProfile({ patient, onClose, onEdit }: PatientProfileProps) {
+export function PatientProfile({ patient, appointments = [], onClose, onEdit }: PatientProfileProps) {
     const [activeTab, setActiveTab] = useState(
         () => localStorage.getItem(`patient_tab_${patient.id}`) || "medical"
     );
@@ -71,7 +72,7 @@ export function PatientProfile({ patient, onClose, onEdit }: PatientProfileProps
             icon: Calendar,
             content: (
                 <TabWrapper>
-                    <PatientVisits patient={patient} />
+                    <PatientVisits patient={patient} appointments={appointments.filter(a => a.patientId === patient.id)} />
                 </TabWrapper>
             ),
         },

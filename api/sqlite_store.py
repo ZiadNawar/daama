@@ -4,8 +4,15 @@ import sqlite3
 from contextlib import contextmanager
 from uuid import UUID
 
+from appointment_store import (
+    AppointmentConflict, AppointmentInput, AppointmentRecord, conflicts,
+)
 from patient_store import (
     PatientConflict, PatientNotFound, PatientRegistration, PatientRecord, StoreUnavailable,
+)
+
+APPOINTMENT_COLUMNS = (
+    "patient_id, doctor_name, date, time, duration, type, status, notes, chair_number"
 )
 
 COLUMNS = (
@@ -70,6 +77,20 @@ class SqlitePatientStore:
                 if column not in existing:
                     definition = "TEXT NOT NULL DEFAULT '{}'" if column == "chart" else "TEXT"
                     db.execute(f"ALTER TABLE patients ADD COLUMN {column} {definition}")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS appointments (
+                    id TEXT PRIMARY KEY,
+                    patient_id TEXT NOT NULL,
+                    doctor_name TEXT NOT NULL DEFAULT '',
+                    date TEXT NOT NULL,
+                    time TEXT NOT NULL,
+                    duration INTEGER NOT NULL DEFAULT 30 CHECK (duration BETWEEN 5 AND 480),
+                    type TEXT NOT NULL DEFAULT 'Other',
+                    status TEXT NOT NULL DEFAULT 'scheduled',
+                    notes TEXT,
+                    chair_number INTEGER CHECK (chair_number BETWEEN 1 AND 50)
+                )
+            """)
 
     def ready(self) -> None:
         with self.connection() as db:
@@ -113,5 +134,71 @@ class SqlitePatientStore:
             return record(row)
 
 
-def create_store() -> SqlitePatientStore:
-    return SqlitePatientStore()
+def appointment_record(row: sqlite3.Row) -> AppointmentRecord:
+    return AppointmentRecord(**{**dict(row), "id": UUID(row["id"])})
+
+
+class SqliteAppointmentStore(SqlitePatientStore):
+    def require_patient(self, db: sqlite3.Connection, patient_id: str) -> None:
+        if db.execute("SELECT id FROM patients WHERE id = ?", (patient_id,)).fetchone() is None:
+            raise PatientNotFound
+
+    def check_overlap(self, db: sqlite3.Connection, candidate: AppointmentInput, exclude_id: str) -> None:
+        rows = db.execute(f"SELECT {APPOINTMENT_COLUMNS} FROM appointments WHERE id <> ?",
+                          (exclude_id,)).fetchall()
+        if conflicts(candidate, [AppointmentInput(**dict(row)) for row in rows]):
+            raise AppointmentConflict
+
+    def list_appointments(self, from_date: str | None, to_date: str | None) -> list[AppointmentRecord]:
+        with self.connection() as db:
+            rows = db.execute(f"""
+                SELECT id, {APPOINTMENT_COLUMNS} FROM appointments
+                WHERE (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+                ORDER BY date, time, id
+            """, (from_date, from_date, to_date, to_date)).fetchall()
+            return [appointment_record(row) for row in rows]
+
+    def register_appointment(self, appointment_id: UUID, appointment: AppointmentInput) -> AppointmentRecord:
+        expected = AppointmentRecord(id=appointment_id, **appointment.model_dump())
+        stored_values = expected.model_dump()
+        stored_values["id"] = str(appointment_id)
+        placeholders = ", ".join(f":{column}" for column in ("id, " + APPOINTMENT_COLUMNS).split(", "))
+        with self.connection() as db:
+            self.require_patient(db, appointment.patient_id)
+            self.check_overlap(db, appointment, str(appointment_id))
+            db.execute(f"""
+                INSERT OR IGNORE INTO appointments (id, {APPOINTMENT_COLUMNS})
+                VALUES ({placeholders})
+            """, stored_values)
+            row = db.execute("SELECT id, " + APPOINTMENT_COLUMNS + " FROM appointments WHERE id = ?",
+                             (str(appointment_id),)).fetchone()
+            stored = appointment_record(row)
+            if stored != expected:
+                raise AppointmentConflict
+            return stored
+
+    def update_appointment(self, appointment_id: UUID, appointment: AppointmentInput) -> AppointmentRecord:
+        expected = AppointmentRecord(id=appointment_id, **appointment.model_dump())
+        stored_values = expected.model_dump()
+        stored_values["patient_id"] = str(stored_values["patient_id"])
+        stored_values["appointment_id"] = str(appointment_id)
+        assignments = ", ".join(f"{column} = :{column}" for column in APPOINTMENT_COLUMNS.split(", "))
+        with self.connection() as db:
+            self.require_patient(db, appointment.patient_id)
+            self.check_overlap(db, appointment, str(appointment_id))
+            cursor = db.execute(f"UPDATE appointments SET {assignments} WHERE id = :appointment_id", stored_values)
+            if cursor.rowcount == 0:
+                raise PatientNotFound
+            row = db.execute("SELECT id, " + APPOINTMENT_COLUMNS + " FROM appointments WHERE id = ?",
+                             (str(appointment_id),)).fetchone()
+            return appointment_record(row)
+
+    def delete_appointment(self, appointment_id: UUID) -> None:
+        with self.connection() as db:
+            cursor = db.execute("DELETE FROM appointments WHERE id = ?", (str(appointment_id),))
+            if cursor.rowcount == 0:
+                raise PatientNotFound
+
+
+def create_store() -> SqliteAppointmentStore:
+    return SqliteAppointmentStore()

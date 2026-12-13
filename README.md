@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Daama is a self-hosted patient directory. Register a patient with their personal, contact, emergency-contact, and insurance details, plus medical history, vitals, and visit history; find them by name, ID, email, or phone; and open or edit their record from a desktop or mobile browser. Document, media, and call-history entries are stored as data only — Daama uploads no files and connects to no external service. Each installation starts with an empty database.
+Daama is a self-hosted patient directory with a local calendar. Register a patient with their personal, contact, emergency-contact, and insurance details, plus medical history, vitals, and visit history; find them by name, ID, email, or phone; open or edit their record; and book appointments on the day, week, or month calendar (overlapping appointments for the same doctor or chair are rejected). Document, media, and call-history entries are stored as data only — Daama uploads no files and connects to no external service. Each installation starts with an empty database.
 
 ## Run Daama
 

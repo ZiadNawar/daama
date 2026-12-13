@@ -6,13 +6,14 @@ from importlib import import_module
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+from appointment_store import AppointmentConflict, AppointmentInput, AppointmentRecord
 from patient_store import (
-    PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, PatientStore, StoreUnavailable,
+    PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, StoreUnavailable,
 )
 
 
@@ -29,7 +30,7 @@ async def lifespan(app: FastAPI):
     app.state.user = digest(user)
     app.state.password = digest(password)
     module, factory = os.environ.get("DAAMA_STORE_FACTORY", "postgres_store:create_store").split(":", 1)
-    store: PatientStore = getattr(import_module(module), factory)()
+    store = getattr(import_module(module), factory)()
     store.initialize()
     app.state.store = store
     yield
@@ -97,3 +98,43 @@ def update(patient_id: UUID, patient: PatientRegistration, request: Request) -> 
         return request.app.state.store.update(patient_id, patient)
     except PatientNotFound:
         raise HTTPException(404, "Patient not found.") from None
+
+
+@app.get("/api/appointments", dependencies=[Depends(staff)])
+def list_appointments(
+    request: Request,
+    from_date: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
+    to_date: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
+) -> list[AppointmentRecord]:
+    return request.app.state.store.list_appointments(from_date, to_date)
+
+
+@app.put("/api/appointments/{appointment_id}", dependencies=[Depends(staff)])
+def register_appointment(appointment_id: UUID, appointment: AppointmentInput, request: Request) -> AppointmentRecord:
+    require_json(request)
+    try:
+        return request.app.state.store.register_appointment(appointment_id, appointment)
+    except PatientNotFound:
+        raise HTTPException(404, "Patient not found.") from None
+    except AppointmentConflict:
+        raise HTTPException(409, "This ID or time conflicts with an existing appointment.") from None
+
+
+@app.patch("/api/appointments/{appointment_id}", dependencies=[Depends(staff)])
+def update_appointment(appointment_id: UUID, appointment: AppointmentInput, request: Request) -> AppointmentRecord:
+    require_json(request)
+    try:
+        return request.app.state.store.update_appointment(appointment_id, appointment)
+    except PatientNotFound:
+        raise HTTPException(404, "Patient or appointment not found.") from None
+    except AppointmentConflict:
+        raise HTTPException(409, "This time conflicts with an existing appointment.") from None
+
+
+@app.delete("/api/appointments/{appointment_id}", dependencies=[Depends(staff)], status_code=204)
+def delete_appointment(appointment_id: UUID, request: Request):
+    try:
+        request.app.state.store.delete_appointment(appointment_id)
+    except PatientNotFound:
+        raise HTTPException(404, "Appointment not found.") from None
+    return Response(status_code=204)

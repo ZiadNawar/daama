@@ -2,16 +2,23 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PatientList } from "./components/patient/patient-list";
 import { PatientProfile } from "./components/patient/chart/patient-profile";
+import { CalendarPage } from "./components/calendar/calendar-page";
 import { AppNavbar } from "./components/layout/AppNavbar";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { Button } from "./components/ui/primitives/button";
 import { searchPatients } from "./lib/utils/search-patients";
 import type { Patient } from "./types/patient";
+import type { Appointment } from "./types/appointment";
 import { listPatients } from "./directory-api";
+import { listAppointments } from "./calendar-api";
 import { PatientForm } from "./new-patient";
 
-function patientIdFromHash(): string | null {
-  return /^#\/patients\/([\w-]+)/.exec(window.location.hash)?.[1] ?? null;
+type Route = { kind: "directory" } | { kind: "calendar" } | { kind: "patient"; id: string };
+
+function routeFromHash(): Route {
+  if (window.location.hash.startsWith("#/calendar")) return { kind: "calendar" };
+  const id = /^#\/patients\/([\w-]+)/.exec(window.location.hash)?.[1];
+  return id ? { kind: "patient", id } : { kind: "directory" };
 }
 
 /**
@@ -21,22 +28,26 @@ function patientIdFromHash(): string | null {
  */
 function PatientDirectory() {
   const [patients, setPatients] = useState<Patient[] | null>(null);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [query, setQuery] = useState("");
-  const [routeId, setRouteId] = useState<string | null>(() => patientIdFromHash());
+  const [route, setRoute] = useState<Route>(() => routeFromHash());
   const [collapsed, setCollapsed] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const matches = searchPatients(patients ?? [], query);
-  const selected = routeId ? patients?.find(row => row.id === routeId) ?? null : null;
+  const selected = route.kind === "patient" ? patients?.find(row => row.id === route.id) ?? null : null;
 
   useEffect(() => {
     const controller = new AbortController();
     setError("");
     listPatients(controller.signal).then(records => {
       if (!controller.signal.aborted) setPatients(records);
+      return listAppointments(controller.signal).catch(() => [] as Appointment[]);
+    }).then(records => {
+      if (!controller.signal.aborted && records) setAppointments(records);
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof TypeError ? "Could not reach the patient service."
         : reason instanceof Error ? reason.message : "Could not load patients.");
@@ -45,7 +56,7 @@ function PatientDirectory() {
   }, [attempt]);
 
   useEffect(() => {
-    const onHashChange = () => setRouteId(patientIdFromHash());
+    const onHashChange = () => setRoute(routeFromHash());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -53,7 +64,14 @@ function PatientDirectory() {
   const openPatient = (patient: Patient) => { window.location.hash = `/patients/${patient.id}`; };
   const closePatient = () => {
     window.history.pushState(null, "", window.location.pathname);
-    setRouteId(null);
+    setRoute({ kind: "directory" });
+  };
+  const saveAppointment = (saved: Appointment) => {
+    setAppointments(current => [...current.filter(row => row.id !== saved.id), saved]
+      .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)));
+  };
+  const deleteSavedAppointment = (id: string) => {
+    setAppointments(current => current.filter(row => row.id !== id));
   };
   const savePatient = (saved: Patient) => {
     setPatients(current => [...(current ?? []).filter(row => row.id !== saved.id), saved]
@@ -87,7 +105,12 @@ function PatientDirectory() {
           <Sidebar
             collapsed={collapsed}
             setCollapsed={setCollapsed}
-            onPatients={() => { closePatient(); setShowMobileSidebar(false); }}
+            activeView={route.kind === "calendar" ? "calendar" : "patients"}
+            onView={(view) => {
+              if (view === "calendar") window.location.hash = "/calendar";
+              else closePatient();
+              setShowMobileSidebar(false);
+            }}
           />
         </div>
 
@@ -103,9 +126,18 @@ function PatientDirectory() {
         <main className="flex-1 w-full overflow-x-hidden transition-all duration-300 overflow-y-auto p-0">
           {selected ? (
             <div className="animate-fade-in h-full w-full">
-              <PatientProfile patient={selected} onClose={closePatient} onEdit={() => setEditing(selected)} />
+              <PatientProfile patient={selected} appointments={appointments} onClose={closePatient} onEdit={() => setEditing(selected)} />
             </div>
-          ) : routeId && patients ? (
+          ) : route.kind === "calendar" ? (
+            <div className="animate-fade-in h-full w-full">
+              <CalendarPage
+                patients={patients ?? []}
+                appointments={appointments}
+                onSaved={saveAppointment}
+                onDeleted={deleteSavedAppointment}
+              />
+            </div>
+          ) : route.kind === "patient" && patients ? (
             <div className="flex items-center justify-center h-full w-full">
               <div className="text-center space-y-4">
                 <p className="text-lg font-medium text-destructive">Failed to load patient details.</p>
