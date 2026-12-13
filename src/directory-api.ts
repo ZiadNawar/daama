@@ -95,6 +95,7 @@ function checkResponse(response: Response) {
   if (response.status === 401) throw new Error("Sign in with the staff credentials for this practice.");
   if (response.status === 404) throw new Error("This patient no longer exists. Reload the directory.");
   if (response.status === 422) throw new Error("Check the patient fields, then try again.");
+  if (response.status === 413) throw new Error("That document is larger than 10 MB.");
   if (response.status === 409) throw new Error("This registration was already saved with different details. Close the form and reload the directory.");
   throw new Error("The patient service is unavailable. Try again.");
 }
@@ -114,6 +115,32 @@ export async function registerPatient(id: string, registration: PatientRegistrat
   });
   checkResponse(response);
   return directoryPatient(await response.json());
+}
+
+export interface UploadedDocument {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  url: string;
+}
+
+export async function uploadDocumentFile(patientId: string, file: File): Promise<UploadedDocument> {
+  const form = new FormData();
+  form.append("patient_id", patientId);
+  form.append("file", file);
+  const response = await fetch("./api/documents/upload", { method: "POST", body: form });
+  checkResponse(response);
+  return response.json();
+}
+
+/** Best-effort removal of a locally stored file behind a document URL. */
+export async function deleteStoredDocument(url: string | undefined): Promise<void> {
+  const match = url && /^\/api\/documents\/([\w-]+)$/.exec(url);
+  if (!match) return;
+  const response = await fetch("./api/documents/" + match[1], { method: "DELETE" });
+  if (response.ok || response.status === 404) return;
+  checkResponse(response);
 }
 
 export async function deletePatient(id: string): Promise<void> {

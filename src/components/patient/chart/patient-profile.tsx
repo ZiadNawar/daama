@@ -1,4 +1,4 @@
-import { ComponentType, ReactNode, useState } from "react";
+import { ComponentType, ReactNode, useEffect, useRef, useState } from "react";
 import { PremiumTabs } from "@/components/ui/layout/premium-tabs";
 import { Patient } from "@/types/patient";
 import { PatientProfileHeader } from "@/components/patient/chart/patient-profile-header";
@@ -20,9 +20,16 @@ import {
 interface PatientProfileProps {
     patient: Patient;
     appointments?: import("@/types/appointment").Appointment[];
+    /** Section to open in edit mode on arrival (e.g. from the list Edit action). */
+    editSection?: import("@/new-patient").PatientEditSection | null;
     onClose: () => void;
-    onEditSection: (section: import("@/new-patient").PatientEditSection) => void;
+    onPatientUpdated: (patient: Patient) => void;
 }
+
+const SECTION_TABS: Record<import("@/new-patient").PatientEditSection, string> = {
+    personal: "profile", contact: "profile", insurance: "profile",
+    medical: "medical", vitals: "medical", visits: "visits",
+};
 
 const TabWrapper = ({ children, className }: { children: ReactNode; className?: string }) => (
     <div className={cn("p-3 md:p-6", className)}>
@@ -35,15 +42,33 @@ const TabWrapper = ({ children, className }: { children: ReactNode; className?: 
  * (inline mode) with the tabs Daama has data for. Appointments, financial,
  * correspondence, and tasks stay in the cloud system only.
  */
-export function PatientProfile({ patient, appointments = [], onClose, onEditSection }: PatientProfileProps) {
+export function PatientProfile({ patient, appointments = [], editSection = null, onClose, onPatientUpdated }: PatientProfileProps) {
     const [activeTab, setActiveTab] = useState(
         () => localStorage.getItem(`patient_tab_${patient.id}`) || "medical"
     );
+    const [editSignal, setEditSignal] = useState<{ section: import("@/new-patient").PatientEditSection; nonce: number } | null>(null);
+    const appliedEdit = useRef<string | null>(null);
 
     const handleTabChange = (tab: string) => {
         localStorage.setItem(`patient_tab_${patient.id}`, tab);
         setActiveTab(tab);
     };
+
+    const handleEditSection = (section: import("@/new-patient").PatientEditSection) => {
+        handleTabChange(SECTION_TABS[section]);
+        setEditSignal({ section, nonce: Date.now() });
+    };
+
+    useEffect(() => {
+        if (!editSection) return;
+        const key = `${patient.id}:${editSection}`;
+        if (appliedEdit.current === key) return;
+        appliedEdit.current = key;
+        handleTabChange(SECTION_TABS[editSection]);
+        setEditSignal({ section: editSection, nonce: Date.now() });
+        // Run once per patient + requested section.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editSection, patient.id]);
 
     const tabs: { value: string; label: string; icon: ComponentType<{ className?: string }>; content: ReactNode }[] = [
         {
@@ -52,7 +77,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEditSect
             icon: User,
             content: (
                 <TabWrapper className="space-y-4 md:space-y-6">
-                    <PatientProfileTab patient={patient} onEditSection={onEditSection} />
+                    <PatientProfileTab patient={patient} editSignal={editSignal} onPatientUpdated={onPatientUpdated} />
                 </TabWrapper>
             ),
         },
@@ -62,7 +87,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEditSect
             icon: FileText,
             content: (
                 <TabWrapper className="space-y-4 md:space-y-6">
-                    <PatientMedical patient={patient} onEditSection={onEditSection} />
+                    <PatientMedical patient={patient} editSignal={editSignal} onPatientUpdated={onPatientUpdated} />
                 </TabWrapper>
             ),
         },
@@ -72,7 +97,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEditSect
             icon: Calendar,
             content: (
                 <TabWrapper>
-                    <PatientVisits patient={patient} appointments={appointments.filter(a => a.patientId === patient.id)} onEditSection={onEditSection} />
+                    <PatientVisits patient={patient} appointments={appointments.filter(a => a.patientId === patient.id)} editSignal={editSignal} onPatientUpdated={onPatientUpdated} />
                 </TabWrapper>
             ),
         },
@@ -82,7 +107,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEditSect
             icon: FileText,
             content: (
                 <TabWrapper>
-                    <PatientDocuments patient={patient} />
+                    <PatientDocuments patient={patient} onPatientUpdated={onPatientUpdated} />
                 </TabWrapper>
             ),
         },
@@ -110,7 +135,7 @@ export function PatientProfile({ patient, appointments = [], onClose, onEditSect
 
     return (
         <div className="flex flex-col h-full w-full bg-background overflow-hidden animate-fade-in">
-            <PatientProfileHeader patient={patient} onBack={onClose} onEditSection={onEditSection} />
+            <PatientProfileHeader patient={patient} onBack={onClose} onEditSection={handleEditSection} />
             <div className="flex-1 overflow-y-auto px-2">
                 <PremiumTabs
                     value={activeTab}

@@ -32,16 +32,17 @@ export const PatientProfileHeader: React.FC<PatientProfileHeaderProps> = ({
   return (
     <>
       {/* Single Row Header */}
-      <div className="relative flex items-center gap-5 px-5 py-4 pr-14 border-b border-border/50 bg-card/30">
-        {/* Back Button - Absolute Top Right */}
+      <div className="relative flex items-center gap-5 px-5 py-4 border-b border-border/50 bg-card/30">
+        {/* Back Button - first in the row: this is a page, not an overlay */}
         <Button
           variant="ghost"
-          size="icon"
+          size="sm"
           onClick={onBack}
           aria-label="Back to patients"
-          className="absolute top-2 right-2 h-8 w-8"
+          className="shrink-0 gap-2 -ml-2 text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">Patients</span>
         </Button>
 
         {/* Large Avatar */}

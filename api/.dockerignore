@@ -1,7 +1,3 @@
 **
+!*.py
 !requirements.txt
-!main.py
-!patient_store.py
-!postgres_store.py
-!sqlite_store.py
-!appointment_store.py

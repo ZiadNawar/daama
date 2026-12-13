@@ -1,23 +1,58 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Patient } from "@/types/patient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/layout/card";
 import { Button } from "@/components/ui/primitives/button";
 import { Shield, Pencil } from "lucide-react";
 import { getStatusLabel, getEffectiveStatus } from "@/lib/utils/patient-status";
-import type { PatientEditSection } from "@/new-patient";
+import { updatePatient } from "@/directory-api";
+import {
+    PersonalFields, ContactFields, InsuranceFields,
+    applyPatientSection, registrationFromPatient, type PatientEditSection,
+} from "@/new-patient";
 
-/** Profile sections, using the patient management system's form card layouts. Each card edits only its own fields. */
-export function PatientProfileTab({ patient, onEditSection }: {
+export interface EditSignal { section: PatientEditSection; nonce: number }
+
+/**
+ * Profile sections with in-place editing: each card's pencil turns
+ * that card into its own form; saving writes only that section.
+ */
+export function PatientProfileTab({ patient, editSignal, onPatientUpdated }: {
     patient: Patient;
-    onEditSection: (section: PatientEditSection) => void;
+    editSignal: EditSignal | null;
+    onPatientUpdated: (patient: Patient) => void;
 }) {
-    const editButton = (section: PatientEditSection, label: string) => (
-        <Button
-            variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
-            onClick={() => onEditSection(section)} aria-label={`Edit ${label}`} title={`Edit ${label}`}
-        >
-            <Pencil className="h-4 w-4" />
-        </Button>
-    );
+    const [editingSection, setEditingSection] = useState<Exclude<PatientEditSection, "visits"> | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const [dateOfBirth, setDateOfBirth] = useState(patient.info.dateOfBirth ?? "");
+
+    useEffect(() => {
+        if (editSignal && (editSignal.section === "personal" || editSignal.section === "contact" || editSignal.section === "insurance")) {
+            setEditingSection(editSignal.section);
+            setDateOfBirth(patient.info.dateOfBirth ?? "");
+            setError("");
+        }
+        // editSignal.nonce is the trigger; patient identity is stable here.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editSignal?.nonce]);
+
+    async function saveSection(event: FormEvent<HTMLFormElement>, section: Exclude<PatientEditSection, "visits">) {
+        event.preventDefault();
+        if (saving) return;
+        const registration = registrationFromPatient(patient);
+        applyPatientSection(registration, patient, section, new FormData(event.currentTarget));
+        setSaving(true);
+        setError("");
+        try {
+            onPatientUpdated(await updatePatient(patient.id, registration));
+            setEditingSection(null);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "Could not save the patient.");
+        } finally {
+            setSaving(false);
+        }
+    }
+
     const field = (label: string, value?: string | number | null) => (
         <div className="space-y-2" key={label}>
             <p className="text-sm font-medium">{label}</p>
@@ -25,33 +60,62 @@ export function PatientProfileTab({ patient, onEditSection }: {
         </div>
     );
 
+    const card = (
+        title: ReactNode,
+        section: Exclude<PatientEditSection, "visits">,
+        view: ReactNode,
+        editor: ReactNode,
+    ) => (
+        <Card key={section} className="transition-all duration-300 border-muted/50 shadow-sm">
+            <CardHeader>
+                <div className="flex items-center justify-between">
+                    <CardTitle>{title}</CardTitle>
+                    {editingSection !== section && (
+                        <Button
+                            variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
+                            onClick={() => { setEditingSection(section); setDateOfBirth(patient.info.dateOfBirth ?? ""); setError(""); }}
+                            aria-label={`Edit ${title}`} title={`Edit ${title}`}
+                        >
+                            <Pencil className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            </CardHeader>
+            <CardContent>
+                {editingSection === section ? (
+                    <form className="registration" onSubmit={event => saveSection(event, section)} autoComplete="off">
+                        {editor}
+                        {error && <p role="alert">{error}</p>}
+                        <div className="form-actions">
+                            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditingSection(null)}>Cancel</Button>
+                            <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+                        </div>
+                    </form>
+                ) : view}
+            </CardContent>
+        </Card>
+    );
+
     return (
         <div className="space-y-4 md:space-y-6">
-            <Card className="transition-all duration-300 border-muted/50 shadow-sm">
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Personal Information</CardTitle>
-                        {editButton("personal", "Personal information")}
-                    </div>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {card(
+                "Personal Information",
+                "personal",
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {field("Full Name", patient.info.name)}
                     {field("Status", getStatusLabel(getEffectiveStatus(patient)))}
                     {field("Date of Birth", patient.info.dateOfBirth)}
                     {field("Age", patient.info.age)}
                     {field("Gender", patient.info.gender ? patient.info.gender[0].toUpperCase() + patient.info.gender.slice(1) : undefined)}
                     {field("External ID", patient.externalId && patient.externalId !== patient.id ? patient.externalId : patient.id)}
-                </CardContent>
-            </Card>
+                </div>,
+                <PersonalFields patient={patient} dateOfBirth={dateOfBirth} onDateOfBirthChange={setDateOfBirth} />,
+            )}
 
-            <Card className="transition-all duration-300 border-muted/50 shadow-sm">
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Contact Details</CardTitle>
-                        {editButton("contact", "Contact details")}
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-6">
+            {card(
+                "Contact Details",
+                "contact",
+                <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {field("Email", patient.contactDetails.email)}
                         {field("Phone", patient.contactDetails.phone)}
@@ -67,21 +131,22 @@ export function PatientProfileTab({ patient, onEditSection }: {
                             {field("Relationship", patient.emergencyContact?.relationship)}
                         </div>
                     </div>
-                </CardContent>
-            </Card>
+                </div>,
+                <>
+                    <ContactFields patient={patient} />
+                    <p className="text-[0.8rem] text-muted-foreground">Emergency contact is part of Contact details.</p>
+                </>,
+            )}
 
-            <Card className="transition-all duration-300 border-muted/50 shadow-sm">
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Insurance Information</CardTitle>
-                        {editButton("insurance", "Insurance")}
-                    </div>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {card(
+                "Insurance Information",
+                "insurance",
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {field("Insurance Provider", patient.insurance?.provider)}
                     {field("Policy Number", patient.insurance?.policyNumber)}
-                </CardContent>
-            </Card>
+                </div>,
+                <InsuranceFields patient={patient} />,
+            )}
         </div>
     );
 }

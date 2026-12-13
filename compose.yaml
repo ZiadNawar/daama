@@ -28,6 +28,7 @@ services:
       PGDATABASE: ${DAAMA_PGDATABASE:-daama}
       PGUSER: ${DAAMA_PGUSER:-daama_app}
       PGPASSWORD: ${DAAMA_DB_PASSWORD:-}
+      DAAMA_DOCUMENTS_DIR: ${DAAMA_DOCUMENTS_DIR:-/data/documents}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
       interval: 5s

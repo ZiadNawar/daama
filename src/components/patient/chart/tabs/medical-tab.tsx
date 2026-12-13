@@ -1,25 +1,74 @@
+import { useEffect, useState, type FormEvent } from "react";
 import { Patient } from "@/types/patient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/layout/card";
 import { Badge } from "@/components/ui/feedback/badge";
 import { Button } from "@/components/ui/primitives/button";
 import { Pencil } from "lucide-react";
-import type { PatientEditSection } from "@/new-patient";
+import { updatePatient } from "@/directory-api";
+import {
+    MedicalFields, VitalsFields,
+    applyPatientSection, registrationFromPatient,
+} from "@/new-patient";
+import type { EditSignal } from "./profile-tab";
 
-/** Medical tab: history, vitals, medical visits, oral health and orthodontic records. */
-export function PatientMedical({ patient, onEditSection }: {
+/** Medical tab with in-place editing for Medical History and Vitals cards. */
+export function PatientMedical({ patient, editSignal, onPatientUpdated }: {
     patient: Patient;
-    onEditSection: (section: PatientEditSection) => void;
+    editSignal: EditSignal | null;
+    onPatientUpdated: (patient: Patient) => void;
 }) {
-    const editButton = (section: PatientEditSection, label: string) => (
+    const history = patient.medicalHistory;
+    const vitals = patient.vitals;
+    const [editingSection, setEditingSection] = useState<"medical" | "vitals" | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        if (editSignal && (editSignal.section === "medical" || editSignal.section === "vitals")) {
+            setEditingSection(editSignal.section);
+            setError("");
+        }
+        // editSignal.nonce is the trigger.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editSignal?.nonce]);
+
+    async function saveSection(event: FormEvent<HTMLFormElement>, section: "medical" | "vitals") {
+        event.preventDefault();
+        if (saving) return;
+        const registration = registrationFromPatient(patient);
+        applyPatientSection(registration, patient, section, new FormData(event.currentTarget));
+        setSaving(true);
+        setError("");
+        try {
+            onPatientUpdated(await updatePatient(patient.id, registration));
+            setEditingSection(null);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "Could not save the patient.");
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    const editButton = (section: "medical" | "vitals", label: string) => (
         <Button
             variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
-            onClick={() => onEditSection(section)} aria-label={`Edit ${label}`} title={`Edit ${label}`}
+            onClick={() => { setEditingSection(section); setError(""); }}
+            aria-label={`Edit ${label}`} title={`Edit ${label}`}
         >
             <Pencil className="h-4 w-4" />
         </Button>
     );
-    const history = patient.medicalHistory;
-    const vitals = patient.vitals;
+
+    const editor = (section: "medical" | "vitals", fields: React.ReactNode) => (
+        <form className="registration" onSubmit={event => saveSection(event, section)} autoComplete="off">
+            {fields}
+            {error && <p role="alert">{error}</p>}
+            <div className="form-actions">
+                <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditingSection(null)}>Cancel</Button>
+                <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+            </div>
+        </form>
+    );
 
     const listField = (label: string, values?: string[]) => (
         <div className="space-y-2" key={label}>
@@ -49,22 +98,26 @@ export function PatientMedical({ patient, onEditSection }: {
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <CardTitle>Medical History</CardTitle>
-                        {editButton("medical", "Medical history")}
+                        {editingSection !== "medical" && editButton("medical", "Medical history")}
                     </div>
                 </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {listField("Allergies", history?.allergies)}
-                    {listField("Medications", history?.medications)}
-                    {listField("Conditions", history?.conditions)}
-                    {listField("Surgeries", history?.surgeries)}
-                    {!!history?.customAttributes?.length && (
-                        <div className="space-y-2 md:col-span-2">
-                            <p className="text-sm font-medium">Custom Attributes</p>
-                            {history.customAttributes.map(attribute => (
-                                <p className="text-sm text-muted-foreground" key={attribute.id || attribute.label}>
-                                    <strong>{attribute.label}:</strong> {attribute.value}
-                                </p>
-                            ))}
+                <CardContent>
+                    {editingSection === "medical" ? editor("medical", <MedicalFields patient={patient} />) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {listField("Allergies", history?.allergies)}
+                            {listField("Medications", history?.medications)}
+                            {listField("Conditions", history?.conditions)}
+                            {listField("Surgeries", history?.surgeries)}
+                            {!!history?.customAttributes?.length && (
+                                <div className="space-y-2 md:col-span-2">
+                                    <p className="text-sm font-medium">Custom Attributes</p>
+                                    {history.customAttributes.map(attribute => (
+                                        <p className="text-sm text-muted-foreground" key={attribute.id || attribute.label}>
+                                            <strong>{attribute.label}:</strong> {attribute.value}
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </CardContent>
@@ -74,15 +127,19 @@ export function PatientMedical({ patient, onEditSection }: {
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <CardTitle>Vitals{vitals?.lastUpdated ? ` (updated ${vitals.lastUpdated})` : ""}</CardTitle>
-                        {editButton("vitals", "Vitals")}
+                        {editingSection !== "vitals" && editButton("vitals", "Vitals")}
                     </div>
                 </CardHeader>
-                <CardContent className="grid grid-cols-2 md:grid-cols-5 gap-6">
-                    {vitalsField("Height", vitals?.height)}
-                    {vitalsField("Weight", vitals?.weight)}
-                    {vitalsField("Blood Pressure", vitals?.bloodPressure)}
-                    {vitalsField("Heart Rate", vitals?.heartRate)}
-                    {vitalsField("Temperature", vitals?.temperature)}
+                <CardContent>
+                    {editingSection === "vitals" ? editor("vitals", <VitalsFields patient={patient} />) : (
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
+                            {vitalsField("Height", vitals?.height)}
+                            {vitalsField("Weight", vitals?.weight)}
+                            {vitalsField("Blood Pressure", vitals?.bloodPressure)}
+                            {vitalsField("Heart Rate", vitals?.heartRate)}
+                            {vitalsField("Temperature", vitals?.temperature)}
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 

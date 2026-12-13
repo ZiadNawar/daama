@@ -6,12 +6,13 @@ from importlib import import_module
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from appointment_store import AppointmentConflict, AppointmentInput, AppointmentRecord
+from appointment_store import AppointmentConflict, AppointmentInput, AppointmentRecord, UUID_PATTERN
+from document_files import delete_document, delete_for_patient, get_document, store_upload
 from patient_store import (
     PatientConflict, PatientNotFound, PatientRecord, PatientRegistration, StoreUnavailable,
 )
@@ -106,6 +107,51 @@ def delete_patient(patient_id: UUID, request: Request):
         request.app.state.store.delete(patient_id)
     except PatientNotFound:
         raise HTTPException(404, "Patient not found.") from None
+    try:
+        delete_for_patient(str(patient_id))
+    except OSError:
+        pass
+    return Response(status_code=204)
+
+
+MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+
+@app.post("/api/documents/upload", dependencies=[Depends(staff)])
+async def upload_document(
+    request: Request,
+    patient_id: str = Form(pattern=UUID_PATTERN),
+    file: UploadFile = File(...),
+):
+    if not any(row.id == UUID(patient_id) for row in request.app.state.store.list_patients()):
+        raise HTTPException(404, "Patient not found.")
+    data = await file.read(MAX_DOCUMENT_BYTES + 1)
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(413, "Document is larger than 10 MB.")
+    try:
+        return store_upload(patient_id, file.filename or "Document", file.content_type, data)
+    except OSError:
+        raise HTTPException(503, "Document storage is unavailable.") from None
+
+
+@app.get("/api/documents/{stored_id}", dependencies=[Depends(staff)])
+def download_document(stored_id: str, inline: bool = False):
+    found = get_document(stored_id) if len(stored_id) == 36 else None
+    if found is None:
+        raise HTTPException(404, "Document not found.")
+    path, record = found
+    return FileResponse(
+        path,
+        media_type=record["type"],
+        filename=record["name"],
+        content_disposition_type="inline" if inline else "attachment",
+    )
+
+
+@app.delete("/api/documents/{stored_id}", dependencies=[Depends(staff)], status_code=204)
+def remove_document(stored_id: str):
+    if len(stored_id) != 36 or not delete_document(stored_id):
+        raise HTTPException(404, "Document not found.")
     return Response(status_code=204)
 
 

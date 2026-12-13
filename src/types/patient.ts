@@ -202,4 +202,5 @@ export interface DocumentRecord {
   uploadedByName?: string;
   comments?: string;
   createdAt?: string;
+  updatedAt?: string;
 }

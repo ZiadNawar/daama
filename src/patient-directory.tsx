@@ -14,12 +14,21 @@ import { DeleteConfirmationDialog } from "@/components/ui/overlay/delete-confirm
 import { listAppointments } from "./calendar-api";
 import { PatientForm, type PatientEditSection } from "./new-patient";
 
-type Route = { kind: "directory" } | { kind: "calendar" } | { kind: "patient"; id: string };
+type Route =
+  | { kind: "directory" }
+  | { kind: "calendar" }
+  | { kind: "patient"; id: string; edit: PatientEditSection | null };
+
+const EDIT_SECTIONS: PatientEditSection[] = ["personal", "contact", "insurance", "medical", "vitals", "visits"];
 
 function routeFromHash(): Route {
   if (window.location.hash.startsWith("#/calendar")) return { kind: "calendar" };
-  const id = /^#\/patients\/([\w-]+)/.exec(window.location.hash)?.[1];
-  return id ? { kind: "patient", id } : { kind: "directory" };
+  const match = /^#\/patients\/([\w-]+)/.exec(window.location.hash);
+  if (!match) return { kind: "directory" };
+  const query = window.location.hash.slice(window.location.hash.indexOf("?") + 1);
+  const requested = new URLSearchParams(query).get("edit");
+  const edit = EDIT_SECTIONS.includes(requested as PatientEditSection) ? requested as PatientEditSection : null;
+  return { kind: "patient", id: match[1], edit };
 }
 
 /**
@@ -44,7 +53,6 @@ function PatientDirectory() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<{ patient: Patient; section: PatientEditSection } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Patient | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [query, setQuery] = useState("");
@@ -94,7 +102,7 @@ function PatientDirectory() {
     const onHashChange = () => {
       setRoute(routeFromHash());
       setAdding(false);
-      setEditing(null);
+      setPendingDelete(null);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -115,7 +123,6 @@ function PatientDirectory() {
       setAppointments(current => current.filter(row => row.patientId !== deletedId));
       if (route.kind === "patient" && route.id === deletedId) closePatient();
       setPendingDelete(null);
-      setEditing(null);
     } catch (reason) {
       setPendingDelete(null);
       setError(reason instanceof Error ? reason.message : "Could not delete the patient.");
@@ -135,9 +142,11 @@ function PatientDirectory() {
     setPatients(current => [...(current ?? []).filter(row => row.id !== saved.id), saved]
       .sort((a, b) => a.info.name.localeCompare(b.info.name)));
     setAdding(false);
-    const wasEditing = editing !== null;
-    setEditing(null);
-    if (!wasEditing) openPatient(saved);
+    openPatient(saved);
+  };
+  const updatePatientRecord = (updated: Patient) => {
+    setPatients(current => [...(current ?? []).filter(row => row.id !== updated.id), updated]
+      .sort((a, b) => a.info.name.localeCompare(b.info.name)));
   };
 
   return (
@@ -186,7 +195,13 @@ function PatientDirectory() {
         <main className="flex-1 w-full overflow-x-hidden transition-all duration-300 overflow-y-auto p-0">
           {selected ? (
             <div className="animate-fade-in h-full w-full">
-              <PatientProfile patient={selected} appointments={appointments} onClose={closePatient} onEditSection={(section) => setEditing({ patient: selected, section })} />
+              <PatientProfile
+                patient={selected}
+                appointments={appointments}
+                editSection={route.kind === "patient" ? route.edit : null}
+                onClose={closePatient}
+                onPatientUpdated={updatePatientRecord}
+              />
             </div>
           ) : route.kind === "calendar" ? (
             <div className="animate-fade-in h-full w-full">
@@ -227,7 +242,7 @@ function PatientDirectory() {
                 {patients && <>
                   <PatientList
                     patients={matches}
-                    onSelectPatient={(patient) => setEditing({ patient, section: "personal" })}
+                    onSelectPatient={(patient) => { window.location.hash = `/patients/${patient.id}?edit=personal`; }}
                     onViewProfile={openPatient}
                     onDelete={(patient) => setPendingDelete(patient)}
                   />
@@ -239,8 +254,8 @@ function PatientDirectory() {
         </main>
       </div>
 
-      {(adding || editing) && <PatientForm patient={editing?.patient} section={editing?.section}
-        onClose={() => { setAdding(false); setEditing(null); }} onSaved={savePatient} />}
+      {adding && <PatientForm
+        onClose={() => setAdding(false)} onSaved={savePatient} />}
       <DeleteConfirmationDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
