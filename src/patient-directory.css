@@ -28,6 +28,7 @@
 
 /* Design tokens copied from the patient management system (app/globals.css). */
 :root {
+  color-scheme: light;
   /* ── Neutrals ── */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -83,6 +84,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* ── Neutrals ── */
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -132,57 +134,6 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-  /* ── Neutrals ── */
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.480 0.200 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-
-  /* ── Chart palette — same hues as light, adjusted lightness ── */
-  --chart-1: oklch(0.700 0.200 41.116);
-  --chart-2: oklch(0.650 0.118 184.704);
-  --chart-3: oklch(0.500 0.090 227.392);
-  --chart-4: oklch(0.860 0.170 84.429);
-  --chart-5: oklch(0.800 0.170 70.080);
-
-  /* ── AI accent ── */
-  --ai-soft: oklch(0.22 0.030 184.704);
-  --ai: oklch(0.60 0.118 184.704);
-  --ai-strong: oklch(0.52 0.130 184.704);
-
-  /* ── Status ── */
-  --success: oklch(0.68 0.17 155);
-  --warning: oklch(0.78 0.18 75);
-  --info: oklch(0.65 0.15 250);
-
-  /* ── Sidebar ── */
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
-  }
-}
 
 @theme inline {
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Fallback", system-ui, sans-serif;
@@ -323,7 +274,6 @@
   --canvas: var(--background);
   --surface: var(--card);
   --ink: var(--foreground);
-  --muted: var(--muted-foreground);
   --line: var(--border);
   --fill: var(--muted);
   --control: var(--input);
@@ -583,16 +533,17 @@
 
 /* .gradient-text removed — gradients are banned by the Daama design system */
 
-/* Glass effect */
+/* Glass effect (source uses oklch(var(--x) / a), which is invalid when the
+   variable already holds an oklch() color; color-mix is the valid form). */
 .glass {
-  background: oklch(var(--background) / 0.7);
+  background: color-mix(in oklab, var(--background) 70%, transparent);
   backdrop-filter: blur(12px);
-  border: 1px solid oklch(var(--border) / 0.3);
+  border: 1px solid color-mix(in oklab, var(--border) 30%, transparent);
 }
 
 .dark .glass {
-  background: oklch(var(--background) / 0.7);
-  border: 1px solid oklch(var(--border) / 0.2);
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 20%, transparent);
 }
 
 /* Smooth transition utility for all elements */
@@ -693,12 +644,10 @@ body { font-family: var(--font-sans); }
 button:disabled { opacity: .6; cursor: wait; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .group:focus-within .group-hover\:opacity-100 { opacity: 1; }
-@media (prefers-color-scheme: light) {
-  [data-slot="badge"].text-yellow-400 { color: #74500d; }
-  [data-slot="badge"].text-blue-400 { color: #325782; }
-  [data-slot="badge"].text-green-400 { color: #296040; }
-  [data-slot="badge"].text-gray-400 { color: #595a5e; }
-}
+:root:not(.dark) [data-slot="badge"].text-yellow-400 { color: #74500d; }
+:root:not(.dark) [data-slot="badge"].text-blue-400 { color: #325782; }
+:root:not(.dark) [data-slot="badge"].text-green-400 { color: #296040; }
+:root:not(.dark) [data-slot="badge"].text-gray-400 { color: #595a5e; }
 dialog { margin: auto; width: min(640px, calc(100% - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
 dialog::backdrop { background: rgb(20 18 21 / 48%); }
 .visit-entry { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }

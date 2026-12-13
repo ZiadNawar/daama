@@ -26,7 +26,18 @@ function routeFromHash(): Route {
  * (navbar + sidebar + main). Opening a patient goes to their chart page
  * (#/patients/<uid>), like /dashboard/patient/[id] in the cloud system.
  */
+type ThemePreference = "light" | "dark" | "system";
+
+function initialTheme(): ThemePreference {
+  const param = new URLSearchParams(window.location.search).get("theme");
+  const stored = window.localStorage.getItem("daama-theme");
+  // PMS defaultTheme="dark": first visit is dark unless a valid preference says otherwise.
+  return [param, stored].find((value): value is ThemePreference =>
+    value === "light" || value === "dark" || value === "system") ?? "dark";
+}
+
 function PatientDirectory() {
+  const [theme, setTheme] = useState<ThemePreference>(() => initialTheme());
   const [patients, setPatients] = useState<Patient[] | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [error, setError] = useState("");
@@ -56,7 +67,32 @@ function PatientDirectory() {
   }, [attempt]);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(routeFromHash());
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.classList.toggle(
+        "dark", theme === "dark" || (theme === "system" && media.matches));
+      window.localStorage.setItem("daama-theme", theme);
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("theme")) {
+        params.delete("theme");
+        const query = params.toString();
+        window.history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+      }
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(current =>
+    current === "system" ? "light" : current === "light" ? "dark" : "system");
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(routeFromHash());
+      setAdding(false);
+      setEditing(null);
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -91,6 +127,8 @@ function PatientDirectory() {
         onSelectSearchResult={(patient) => { openPatient(patient); setQuery(""); }}
         onAddPatient={() => setAdding(true)}
         onToggleMobileSidebar={() => setShowMobileSidebar(prev => !prev)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {/* Body: [nav sidebar] [main content] */}

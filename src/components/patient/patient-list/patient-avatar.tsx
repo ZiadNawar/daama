@@ -23,10 +23,14 @@ export function PatientAvatar({ patient, size }: PatientAvatarProps) {
 
   return (
     <Avatar className={className}>
-      <AvatarImage
-        src={getSecureImageUrl(patient.info?.avatar) || "/placeholder.svg"}
-        className="object-cover"
-      />
+      {/* Daama stores no avatar images, so rows show the initials fallback
+          instead of the cloud system's placeholder graphic. */}
+      {patient.info?.avatar && (
+        <AvatarImage
+          src={getSecureImageUrl(patient.info.avatar)}
+          className="object-cover"
+        />
+      )}
       <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
         {getInitials(patient.info?.name || "?")}
       </AvatarFallback>

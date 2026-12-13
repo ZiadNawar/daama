@@ -26,4 +26,5 @@ for (const asset of ["assets/brand/wordmark-light.svg", "assets/brand/wordmark-d
   await copyFile(asset, `dist/${asset}`);
 }
 await cp("assets/fonts", "dist/assets/fonts", { recursive: true });
+await copyFile("src/theme-init.js", "dist/theme-init.js");
 await copyFile("src/index.html", "dist/index.html");

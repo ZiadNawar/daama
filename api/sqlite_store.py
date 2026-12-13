@@ -46,6 +46,7 @@ class SqlitePatientStore:
 
     @contextmanager
     def connection(self):
+        db = None
         try:
             db = sqlite3.connect(self.path, timeout=5)
             db.row_factory = sqlite3.Row
@@ -55,7 +56,8 @@ class SqlitePatientStore:
         except sqlite3.Error:
             raise StoreUnavailable from None
         finally:
-            db.close()
+            if db is not None:
+                db.close()
 
     def initialize(self) -> None:
         with self.connection() as db:

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { UserPlus, Menu, X } from "lucide-react";
+import { UserPlus, Menu, X, Sun, Moon, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/inputs/input";
 import { Avatar, AvatarFallback } from "@/components/ui/feedback/avatar";
@@ -16,6 +16,9 @@ interface AppNavbarProps {
   onAddPatient: () => void;
   /** Mobile sidebar toggle */
   onToggleMobileSidebar: () => void;
+  /** Current theme preference */
+  theme: "light" | "dark" | "system";
+  onToggleTheme: () => void;
 }
 
 /**
@@ -29,6 +32,8 @@ export function AppNavbar({
   onSelectSearchResult,
   onAddPatient,
   onToggleMobileSidebar,
+  theme,
+  onToggleTheme,
 }: AppNavbarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -54,10 +59,8 @@ export function AppNavbar({
 
         {/* Brand */}
         <div className="flex items-center gap-2 shrink-0 select-none px-1">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcSet="assets/brand/wordmark-dark.svg" />
-            <img src="assets/brand/wordmark-light.svg" className="h-7 w-auto drop-shadow-sm" alt="Daama Logo" />
-          </picture>
+          <img src="assets/brand/wordmark-light.svg" className="h-7 w-auto drop-shadow-sm dark:hidden" alt="Daama Logo" />
+          <img src="assets/brand/wordmark-dark.svg" className="h-7 w-auto drop-shadow-sm hidden dark:block" alt="Daama Logo" />
         </div>
 
         {/* Search (centered, takes remaining space) */}
@@ -131,6 +134,19 @@ export function AppNavbar({
 
         {/* Right actions */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Theme toggle */}
+          <Button
+            id="navbar-theme-toggle"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onToggleTheme}
+            aria-label={`Theme: ${theme}. Switch theme`}
+            title={`Theme: ${theme}`}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            {theme === "dark" ? <Moon className="h-4 w-4" /> : theme === "light" ? <Sun className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
+          </Button>
+
           {/* Add Patient */}
           <Button
             id="navbar-add-patient"
